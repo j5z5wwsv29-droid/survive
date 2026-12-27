@@ -102,4 +102,7 @@ of the security and safety features for communication. And the game is only hand
   player their own mail and nobody else's.
 - Still the game's: pages a player writes in the journal. They are things, like idols: torn out, handed over, left on
   the ground (2026-12-13: the page stores "any notes players make").
-- Logged, not built: the discussion is still open.
+- Confirmed (Tom, 2026-12-27): "If it's a game piece, it should just live in the game. It's the communication that's
+  important for me to be on Discord and the security and privacy being handled by Discord exclusively. The game is
+  just a window into Discord."
+- The rule from here on: talk lives on Discord, things live in the game.
