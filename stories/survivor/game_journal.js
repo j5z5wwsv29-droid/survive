@@ -63,7 +63,9 @@ window.SURVIVOR_G_JOURNAL = function (HOST) {
     row(hour, 'Chair: ' + num(S.chair) + ' (' + S.chairHours + ' h a day)', S.chair);
     row(hour, 'Bench, two: ' + num(S.pair) + ' (' + S.pairHours + ' h)', S.pair);
     row(hour, 'Hammock: ' + num(S.hammock) + ' (' + S.hammockHours + ' h)', S.hammock);
-    row(each, 'Fish: ' + num(D.fish), D.fish); if (!CAT.PARK.nightSnails) row(each, 'Snail: ' + num(D.snail), D.snail); row(each, 'Crab: ' + num(D.crab), D.crab);
+    row(each, 'Fish: ' + num(D.fish), D.fish);
+    if (!CAT.PARK.nightSnails) { row(each, 'Snail: ' + num(D.snail), D.snail); }
+    row(each, 'Crab: ' + num(D.crab), D.crab);
     row(each, 'Torch lit: ' + num(D.torch), D.torch); row(each, 'Stick on fire: ' + num(D.wood), D.wood); row(each, 'Piece built: ' + num(D.build), D.build);
     L.push('POINTS AN HOUR'); hour.sort(big).forEach(q => L.push(q[1])); L.push(''); L.push('POINTS EACH'); each.sort(big).forEach(q => L.push(q[1]));
     /* REST MODE, in the rules sheet (Tom, 2026-12-13, 19:24: "It will be in the rules sheet"): what the fire pays you while you are away */
