@@ -15,7 +15,7 @@ with sync_playwright() as p:
     ev("() => { CREWVIEW.crew.season.cast.forEach(c => { delete c.unplaced; }); CREWVIEW.skipOpening(true); }"); pg.wait_for_timeout(2000)
     T = ev("() => window.SURVIVOR_CATALOG.TUNE.snail")
     T = ev("() => window.SURVIVOR_CATALOG.TUNE.crab"); G0 = ev("() => window.SURVIVOR_CATALOG.RESOURCES.rock.gives.grub.perHead"); DO = ev("() => window.SURVIVOR_CATALOG.TUNE.doer")
-    ok("the catalogue: 0.35 a player, low tide 2 hours into the day for 2 hours, on sand by the water; grubs halved; a crab pays a doer point", T["perHead"] == 0.35 and T["tide"] == 2 and T["stay"] == 2 and T["ground"] == ["s"] and G0 == 0.5 and DO["crab"] > 0 and DO["snail"] > 0, [T, G0, DO])
+    ok("the catalogue: 0.35 a player, low tide 2 hours into the day for 2 hours, on sand by the water; grubs halved (0.5; 0.85 while the night snails are parked, 2026-12-27); a crab pays a doer point", T["perHead"] == 0.35 and T["tide"] == 2 and T["stay"] == 2 and T["ground"] == ["s"] and G0 in (0.5, 0.85) and DO["crab"] > 0 and DO["snail"] > 0, [T, G0, DO])
     for k in range(30):
         if ev("() => { const G = document.querySelector('#game').contentWindow.G; return !!(G && G.islandBeach && G.islandGround); }"): break
         pg.wait_for_timeout(1000)

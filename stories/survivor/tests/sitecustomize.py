@@ -8,8 +8,9 @@ UNPARK = {
     'dive_test.py': 'diveSpear',
     'pole_test.py': 'gearWear', 'net_test.py': 'gearWear',
     'roof_test.py': 'roofWear,tarpOld,platformBonus', 'bot_roof_test.py': 'roofWear',
-    'pillow_test.py': 'pillowPay,realPillow',
-    'snail_night_test.py': 'nightSnails',
+    'pillow_test.py': 'pillowPay,realPillow', 'shelter_test.py': 'platformBonus,pillowPay',
+    'snail_night_test.py': 'nightSnails', 'per_player_test.py': 'nightSnails',   # (per_player: the sizing rule, on the numbers it was written for)
+    'batch4_host_test.py': 'tarpOld', 'batch4_test.py': 'roofWear', 'belly_test.py': 'torchFuel',
     'bot_torch_test.py': 'torchFuel', 'trail_torch_test.py': 'torchFuel', 'torch_routine_test.py': 'torchFuel',
 }
 _keys = os.environ.get('UNPARK') or UNPARK.get(os.path.basename(sys.argv[0] if sys.argv else ''))
