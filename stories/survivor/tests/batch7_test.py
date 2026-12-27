@@ -42,6 +42,8 @@ with sync_playwright() as p:
     spot = ev("""(w) => { const p = CREWVIEW.person(w), G = CREWVIEW.G(); for (let r = 2; r < 40; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const x = p.x + i, y = p.y + j;
         if (G.islandGround(x, y) === 'g' && !CREWVIEW.crew.things.some(c => c.x === x && c.y === y) && !(CREWVIEW.crew.ground || []).some(c => c.x === x && c.y === y)) return [x, y]; } return null; }""", me)
     pg.click("#itemgo"); pg.wait_for_timeout(300); tap_tile(*spot)
+    try: pg.wait_for_function("([x, y]) => (CREWVIEW.crew.ground || []).some(g => g.x === x && g.y === y)", arg=spot, timeout=8000)   # wait for the thing, not for a timer (2026-12-27: it failed on a busy machine)
+    except Exception: pass
     rec = ev("([x, y]) => (CREWVIEW.crew.ground || []).find(g => g.x === x && g.y === y)", spot)
     ok("Disguise puts it on the ground wearing the cover (%s)" % (rec and [rec.get('item'), rec.get('veil')]), rec and rec.get('item') == 'coconut' and rec.get('veil') == 'cover', rec)
     bush = ev("""(w) => { const p = CREWVIEW.person(w), G = CREWVIEW.G(); for (let r = 1; r < 80; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const x = p.x + i, y = p.y + j;
