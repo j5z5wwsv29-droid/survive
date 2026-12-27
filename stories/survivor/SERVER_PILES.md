@@ -89,9 +89,17 @@ Each move is one server function, so it cannot be faked from a phone.
 | The host posts scores | 3 | 1 |
 | Tree mail is sent | 3 | 2 for each player in the tribe |
 
-## One thing for Tom to settle
+## Settled: all talk lives on Discord (Tom, 2026-12-27)
 
-Tree mail and the host's notes to a player are kept on the board today (`season.talk`). On 2026-12-13 Tom said messages
-are not to be stored by the game: Discord is the record. Recommended: production's own announcements (tree mail, the
-host's note to a player) stay with the game so the journal's MAIL tab works, since they are the show speaking and not
-players talking; anything players say to each other stays on Discord only.
+"I would like to have all communication and that sort of data taking place on Discord. So that Discord is handling all
+of the security and safety features for communication. And the game is only handling the skin of everything."
+
+- Tree mail and the host's notes to a player are written to Discord and kept there. The game stores none of them:
+  `season.talk` does not go to the server, and "mail to this player" leaves pile 2.
+- The journal's MAIL tab becomes a window: it asks Discord for that player's mail when opened and shows it in the
+  game's own look (Tom, 2026-12-13: the player "sees it as the game's own interface"). Nothing is copied.
+- Who a player is comes from Discord sign-in. The one piece that is ours is the small door that hands a signed-in
+  player their own mail and nobody else's.
+- Still the game's: pages a player writes in the journal. They are things, like idols: torn out, handed over, left on
+  the ground (2026-12-13: the page stores "any notes players make").
+- Logged, not built: the discussion is still open.
