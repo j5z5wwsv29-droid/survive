@@ -119,8 +119,7 @@ See it all on `survivor_balance.html`.
 - Items reach a player only through their backpack. The host can put any item in, whole.
 - Can be stolen: mats and pillows lying out. Nothing else.
 - A second mat is carried in the hands, never in the backpack (BUILT 2026-12-11): the backpack has one place for a mat.
-- Giving: next to another player, from the backpack (a thing in it or in the hand): GIVE. Not the journal, canteen, map, a torch or a wrapped buff; an idol or advantage not once the votes are being read.
-- Giving (2026-12-13): something in your hand, facing a player, A holds it out; they take it with A facing you. Walking away ends it. A computer player takes it at once.
+- Giving, two ways, both in the game (checked against the code, 2026-12-27). From the backpack: next to another player, pick a thing in it or in your hand, GIVE. Out in the world (2026-12-13): something in your hand, facing a player, A holds it out; they take it with A facing you; walking away ends it; a computer player takes it at once. Never given either way: the journal, canteen, map, a torch or a wrapped buff; an idol or advantage not once the votes are being read.
 - In the hand, or set down, a note, an idol and an advantage all look the same: a little wrapped parcel. Everyone can see it; nobody but its holder knows which it is. They are held like any other thing, on land too (the old "never held" was Claude's, not Tom's). Set down, one can be picked up only by its owner: idols and advantages cannot be stolen (2026-12-04).
 
 ## Tribe tools
@@ -327,7 +326,6 @@ See it all on `survivor_balance.html`.
 ## Fishing
 - Needs the gear, and the gear is won.
 - Spear is skill: one shadow at a time, three throws. About 16 meals an hour.
-- TODO rod: luck, about 22 an hour. TODO raft: 1 in 3 big, about 30. Sizes: small 1, medium 2, big 3 meals.
 - Two ladders (Tom, 2026-12-09). Made gear fishes about half as well as its won twin. Made: pole, net. Won only: spear.
 - Two layers (Tom, 2026-12-09). Open water: anywhere, never runs out, the wait times 2 (3 until 2026-12-10). Shoals: 3 a camp, within 40 of the beach, ripples; the wait halved; 6 fish; fished dry it is back in a quarter day, elsewhere. All move on every 2 days, full again. Dials: TUNE.shoal. (C)
 - Made net: 30 twine. Takes two (the second within 2 tiles). On a shoal: 3 fish a cast, every time, onto the sand; whoever picks one up has it. In open water: 1 fish a cast or none, then 270 seconds (C) at the water before the next there. No count of casts. (Tom, 2026-12-09, night; replaces "only on a shoal".)
@@ -338,7 +336,7 @@ See it all on `survivor_balance.html`.
 - At the sea: net in hands, else spear, else pole, else net from the pack.
 - Bots with a pole gather twine for a net; an idle tribemate helps cast. (C)
 - TODO made net must not come early (cost and two people).
-- Won spear: steady. Won pole: swings, about the same on average (TODO; the 22 an hour above is out of date).
+- Won spear: steady. TODO a won pole: a gamble, about the same as the spear on average (Tom, 2026-12-09); not in the game yet. A fish is one meal; there are no fish sizes. The raft's catch is 2 fish (see The raft).
 - Made pole: 2 bamboo, 3 twine. Float, wait, A when it goes under. Wait 220 to 660 s (2026-12-10); 1 in 5 it is 30 to 90 s. About 9 an hour. One fish a trip. Own, not a tribe tool. (C)
 - Bots with Food 2 or 3 and no spear make a pole and fish with it; 85 in 100 bites landed. (C)
 - On the BUILD list from the start; only its price holds it back: 4 bamboo, 8 twine (C). 1 camp point (C).
@@ -538,7 +536,7 @@ See it all on `survivor_balance.html`.
 - Coconuts are opened first: the tribe's machete if nearer than a rock plus six bashes, used where it lies; else six bashes on the nearest rock. (C)
 - Bamboo: five presses a cane by hand, one with the machete. They fetch the machete when it saves time, and walk it straight back. (C)
 - A grub or fish goes in the pot when the fire and the pot allow (worth 2), else eaten raw (1).
-- Fishing: only with the tribe's spear. Shore, wait for a shadow, a fish 4 in 10, spear straight back. Food 2 or 3 always fish; others 1 in 3. (C)
+- Fishing: with the tribe's spear when it has one. Shore, wait for a shadow, a fish 4 in 10, spear straight back. Food 2 or 3 always fish; others 1 in 3. (C) With no spear, those with Food 2 or 3 make a pole and fish with it; pole owners gather twine for a net (see Fishing).
 - Votes: each values seven things in others, rolled at random (rest only 0 or 1), plus a small like or dislike. Lowest gets the vote. Real players are judged the same.
 - Host view: Players tab, open one: dials, Values in others, Thinks of.
 - Left alone whenever the host has them.
