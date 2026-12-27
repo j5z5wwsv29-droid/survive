@@ -2129,7 +2129,7 @@
       const L = A.lot;
       { const f0 = make('div', 'field', '<span>How</span>'), sg = segOf([[false, 'Cinematic'], [true, 'Snap']], () => !!A.snap, v => { A.snap = v; save(); }); sg.id = 'ausnap'; f0.appendChild(sg); c3.appendChild(f0); }   // as every event move (12:11)
       if (!L) {
-        const ids = Object.keys(TH).filter(k => TH[k].host), f = make('div', 'field', '<span>Lot</span>'), sl = make('select', 'camp'); sl.id = 'aulot';
+        const ids = Object.keys(TH).filter(k => TH[k].host && !TH[k].parked), f = make('div', 'field', '<span>Lot</span>'), sl = make('select', 'camp'); sl.id = 'aulot';
         ids.forEach(k => { const o = make('option'); o.value = k; o.textContent = TH[k].host; sl.appendChild(o); }); sl.value = es.lot && ids.includes(es.lot) ? es.lot : ids[0]; es.lot = sl.value; sl.addEventListener('change', () => { es.lot = sl.value; }); f.appendChild(sl); c3.appendChild(f);
         const f2 = make('div', 'field', '<span>Show</span>'); f2.appendChild(segOf([[false, 'Bare'], [true, 'Covered']], () => !!es.platter, v => { es.platter = v; })); c3.appendChild(f2);
         big('Put it on the table', '', () => { auctionLot(es.lot, !!es.platter); renderPanel(); }, 'auput');
@@ -2323,6 +2323,7 @@
     if (c.kind === 'firepit') { if (!(c.until > now)) return false; if (SF) SF.settle(c, now); c.until = now; did.fires++; return true; }   // a stone pit does not break; its fire goes out
     if (c.kind === 'hammock' && c.of) { const r = crew.things.find(q => q.id === c.of); if (!r) return false; c = r; }   // the sword on its second square: the whole hammock
     if (c.map !== 'world' || c.of) return false;
+    if (C0.PARK.tarpOld && c.kind === 'shelter' && c.wear && c.wear.tarp) return false;   // THE TARP KEEPS IT STANDING (Tom, 2026-12-27, 04:58: "the tarp just prevents it from getting broken full stop"; the first rules, where it landed beside the heap, are parked)
     /* THE HAMMOCK IS NEVER DESTROYED (Tom, 2026-12-13, 12:49): Break or the sword brings it down to the ground, rolled up, where it hung; the tribe
        hangs it up again. Whoever was in it is out of it. (down: taken off the list by the caller, after its loop) */
     if (c.kind === 'hammock') { c.down = true; crew.things.forEach(q => { if (q.of === c.id) q.down = true; }); layNear(c, 'hammock'); did.roofs++; return true; }
@@ -3022,7 +3023,7 @@
   }
 
   /* the "what is inside" controls, used in the Place tab and on a selected thing's card */
-  const LOCK_HANDS = ['machete', 'ttorch_l', 'torch_l', 'husk', 'coconut', 'canteen_f', 'shell', 'stone'].filter(k => window.SURVIVOR_CATALOG.THINGS[k]), HOST_NAME = k => (window.SURVIVOR_CATALOG.THINGS[k].host || k) + (/_l$/.test(k) ? ', lit' : '');
+  const LOCK_HANDS = ['machete', 'ttorch_l', 'torch_l', 'husk', 'coconut', 'canteen_f', 'shell', 'stone'].filter(k => window.SURVIVOR_CATALOG.THINGS[k] && !window.SURVIVOR_CATALOG.THINGS[k].parked), HOST_NAME = k => (window.SURVIVOR_CATALOG.THINGS[k].host || k) + (/_l$/.test(k) ? ', lit' : '');
   function insideControls(state, onChange) {
     const box = make('div');
     const seg = make('div', 'seg');

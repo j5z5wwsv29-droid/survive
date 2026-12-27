@@ -169,7 +169,7 @@
     /* a thing the host hid in the sand (crew.things, map 'dive', pool, px): A on it, as at a wreck */
     const spot = (G.survivorCrew().things || []).find(t => t.map === 'dive' && t.pool === pool.camp && t.px != null && t.holds && !t.found && Math.abs(t.px - S.x) < 0.9 && floorAt(pool, t.px) - S.y < 1.8);
     if (spot) { await searchWreck(S, { id: spot.id, spot }); return; }
-    if (f.hand !== 'fishgear') { G.audio.sfx('bump'); return; }
+    if (f.hand !== 'fishgear' || CAT.PARK.diveSpear) { G.audio.sfx('bump'); return; }   // (PARKED 2026-12-27: no spearing on a dive; the dive is for searching)
     S.jab = 10; G.audio.sfx('bump');
     const hit = fish.find(q => !dart[q.k] && (q.x - S.x) * S.dir > 0 && Math.abs(q.x - S.x) <= DV.jab && Math.abs(q.y - S.y) < 0.7);
     /* THE SPEAR IS FULL, SHOWN NOT SAID (Tom, 2026-12-13, 07:00): the fish you thrust at darts off, and the fish on the spear give a wiggle */

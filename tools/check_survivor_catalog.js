@@ -5,7 +5,7 @@ const C = require('../stories/survivor/catalog.js');
 let count = 0, fails = 0;
 const ok = (good, what) => { count++; if (!good) { fails++; console.log('FAIL  ' + what); } };
 const T = C.THINGS, ids = Object.keys(T), has = id => !!T[id];
-const FLAGS = ['word', 'cat', 'host', 'pile', 'pileAt', 'food', 'found', 'needsBox', 'blade', 'tribeTool', 'secret', 'trail', 'handsOnly', 'owned', 'artName', 'special'];
+const FLAGS = ['parked', 'word', 'cat', 'host', 'pile', 'pileAt', 'food', 'found', 'needsBox', 'blade', 'tribeTool', 'secret', 'trail', 'handsOnly', 'owned', 'artName', 'special'];
 ids.forEach(id => { const t = T[id];
   ok(/^[a-z][a-z0-9_]*$/.test(id), id + ': an id is lower case letters, digits and _');
   Object.keys(t).forEach(k => ok(FLAGS.includes(k), id + ': "' + k + '" is not a field the catalogue knows'));
@@ -34,7 +34,7 @@ Object.keys(C.RESOURCES).forEach(k => { const r = C.RESOURCES[k], c = r.camp;
 { const given = new Set(); Object.keys(C.RESOURCES).forEach(k => Object.keys(C.RESOURCES[k].gives).forEach(g => given.add(g)));
   const all = Object.assign({}, C.BUILDS, C.CRAFTS); Object.keys(all).forEach(k => Object.keys(all[k].needs || {}).forEach(n => ok(given.has(n) || !!T[n].cat, k + ' needs "' + n + '", which nothing on the island gives and the host cannot hand out'))); }
 /* every top-level part of the catalogue is one this check knows (a new part needs its checks written here) */
-{ const PARTS = ['grow', 'take', 'rain', 'THINGS', 'CATEGORIES', 'PRESETS', 'POWERS', 'BOXES', 'BUILDS', 'CRAFTS', 'FIXTURES', 'RESOURCES', 'SPAWN_MAX', 'SPAWN_CLEAR', 'TUNE', 'BOTS', 'LABELS', 'VIEWS', 'VEILS'];
+{ const PARTS = ['PARK', 'WAS', 'grow', 'take', 'rain', 'THINGS', 'CATEGORIES', 'PRESETS', 'POWERS', 'BOXES', 'BUILDS', 'CRAFTS', 'FIXTURES', 'RESOURCES', 'SPAWN_MAX', 'SPAWN_CLEAR', 'TUNE', 'BOTS', 'LABELS', 'VIEWS', 'VEILS'];
   Object.keys(C).forEach(k => ok(PARTS.includes(k), 'the catalogue has a part "' + k + '" this check does not know')); PARTS.forEach(k => ok(C[k] != null, 'the catalogue has its part ' + k)); }
 /* DISGUISES (2026-12-14): each look has a key and a name, once */
 C.VEILS.forEach(v => ok(Array.isArray(v) && typeof v[0] === 'string' && typeof v[1] === 'string', 'a disguise is [key, name]: ' + JSON.stringify(v)));
@@ -78,6 +78,8 @@ Object.keys(C.RESOURCES).forEach(k => Object.keys(C.RESOURCES[k].gives).forEach(
 /* the views hand back what they are made from */
 { const V = C.VIEWS; ok(Object.keys(V.WORD()).length === ids.filter(id => T[id].word).length, 'WORD has every thing with a word');
   ok(V.PILE().every((q, i, a) => !i || T[a[i - 1][0]].pileAt < T[q[0]].pileAt), 'PILE is in pileAt order');
-  ok(V.CATS().reduce((n, c) => n + c[1].length, 0) === ids.filter(id => T[id].cat).length, 'CATS has every thing with a category, once'); }
+  ok(V.CATS().reduce((n, c) => n + c[1].length, 0) === ids.filter(id => T[id].cat && !T[id].parked).length, 'CATS has every thing with a category that is not parked, once'); }
+/* PARKED FOR SEASON ONE (2026-12-27): every switch is true or false, and the catalogue keeps what each parked dial was */
+{ Object.keys(C.PARK).forEach(k => ok(C.PARK[k] === true || C.PARK[k] === false, 'PARK.' + k + ' is true or false')); Object.keys(C.WAS).forEach(k => ok(typeof C.WAS[k] === 'number' && C.WAS[k] < 1e6, 'WAS.' + k + ' is the dial as it was')); }
 console.log(fails ? ('SURVIVOR CATALOGUE CHECK FAILED: ' + fails + ' of ' + count) : ('Survivor catalogue check passed (' + count + ' checks, ' + Object.keys(C.LABELS).length + ' dials, ' + ids.length + ' things, ' + Object.keys(C.BUILDS).length + ' builds)'));
 process.exit(fails ? 1 : 0);

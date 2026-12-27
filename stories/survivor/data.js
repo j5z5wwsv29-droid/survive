@@ -376,7 +376,7 @@
   const stepOpen = id => { const B = MK(id); if (!B.step) return true; const camp = myCampName();
     return crew.things.some(c => c.map === 'world' && !c.of && c.kind === B.on && !c.up && !(B.sets && c[B.sets]) && (!B.after || c[B.after]) && (!camp || G.survivorCampOf(c.x, c.y) === camp)); };
   G.survivorStepOpen = stepOpen;                                  // (tests)
-  const buildPick = async () => { const ids = Object.keys(BUILDS).concat(Object.keys(CRAFTS)).filter(k => stepOpen(k) && !(BUILDS[k] && BUILDS[k].plans));   // (the shelter's platform is not on the list: it is set down with the tribe's plans, THE SHELTER PLANS)
+  const buildPick = async () => { const ids = Object.keys(BUILDS).concat(Object.keys(CRAFTS)).filter(k => stepOpen(k) && !(BUILDS[k] && (BUILDS[k].plans || BUILDS[k].parked)));   // (the shelter's platform is not on the list: it is set down with the tribe's plans, THE SHELTER PLANS)
     const lines = ids.map(k => ({ name: BUILDS[k] ? BUILDS[k].name : worn(k) ? 'MEND ' + CRAFTS[k].name.split(' ').pop() : CRAFTS[k].name, needs: BUILDS[k] ? BUILDS[k].needs : craftNeeds(k) }));
     const wide = Math.max.apply(null, lines.map(l => l.name.length)), most = Math.max.apply(null, lines.map(l => Object.keys(l.needs).length));
     const i = await G.ask(lines.map(l => l.name + ' '.repeat(wide - l.name.length + 1 + most * 5)).concat(['BACK']), { preview: (idx, L) => G.SURVIVOR_VIEW.costs(L, lines, wide) });
@@ -950,7 +950,7 @@
   /* A SNAIL UNDER A LOG TAKES TWO (Tom, 2026-12-15, 07:37): a log hiding a snail lifts only with a second player beside it; each gets one
      (the lifter the one beneath, the helper one by the crew's gifts). What a snail gives: the belly tuning. */
   const logMate = (c, x, y) => (G.npcs || []).find(n => n.cast && !n.host && n.map === G.mapId && Math.max(Math.abs(n.tx - x), Math.abs(n.ty - y)) <= 1) || null;
-  const logSnail = c => !!(c && c.kind === 'log' && c.holds && c.holds.type === 'snail');
+  const logSnail = c => !CAT.PARK.logSnails && !!(c && c.kind === 'log' && c.holds && c.holds.type === 'snail');   // (PARKED 2026-12-27: found like anything else)
   const search = (x, y, word, nothing) => { const c = crewAt(G.mapId, x, y), K = c && c.lock && c.lock.key && findable(c);   // WITH ITS KEY: one press, and the key is used up (2026-12-12)
     if (logSnail(c) && findable(c) && !logMate(c, x, y)) return async () => { await say('IT TAKES TWO TO LIFT THIS LOG.'); };
     const mate = logSnail(c) && findable(c) ? logMate(c, x, y) : null;
@@ -1793,7 +1793,7 @@
   G.survivorLiveRocks = name => { const b = ((G.ISLAND_SET && G.ISLAND_SET.bounds) || []).find(q => q.name === name); return b ? campLive(b) : []; };   // for the host's page and for tests
   G.survivorGrubToday = (wx, wy) => { const b = campAt(wx, wy); if (!b) return false; const day = dayNo(); return campLive(b).slice().sort((p, q) => { const a = p.split(','), c = q.split(','); return mix(+a[0], +a[1], day) - mix(+c[0], +c[1], day); }).slice(0, grubsAt(b)).indexOf(wx + ',' + wy) >= 0; };
   /* a coconut is opened on a rock the slow way: six bashes (the machete does it at once: see eat) */
-  const bash = (x, y) => work(x, y, 6, 'BASH', async () => { const f = F(); f.coconut--; f.coconut_o = (f.coconut_o || 0) + 1; f.husk = (f.husk || 0) + 1; G.toast('COCONUT OPEN. HUSK +1'); G.autosave(); });   // (the husk comes off first: every coconut opened gives one, Tom, 2026-12-10)
+  const bash = (x, y) => work(x, y, 6, 'BASH', async () => { const f = F(); f.coconut--; f.coconut_o = (f.coconut_o || 0) + 1; if (!CAT.PARK.torchFuel) f.husk = (f.husk || 0) + 1; G.toast(CAT.PARK.torchFuel ? 'COCONUT OPEN' : 'COCONUT OPEN. HUSK +1'); G.autosave(); });   // (the husk comes off first: every coconut opened gives one, Tom, 2026-12-10)
   { const rock = USE.r; USE.r = (x, y) => { const c = crewAt(G.mapId, x, y); if (c && c.natural && c.holds && !c.found) return search(x, y, 'HEAVE', () => rock(x, y)); return rock(x, y); }; }   // a thing hidden in a rock of the island's own (2026-12-14) is found first
   USE.rk = USE.r;
   ['Tb', 'N'].forEach(id => { USE[id] = USE.t; });               // the other trees of the real set: sticks lie under them too
@@ -1994,7 +1994,7 @@
   });
   const holdable = id => !!WORD[id] && NOT_HELD.indexOf(id) < 0;
   const HAND_HINT = {
-    ttorch: 'A trail torch. A fire and a husk light it.', ttorch_l: 'Lit. {A2} plants it.',
+    ttorch: CAT.PARK.torchFuel ? 'A trail torch. A fire lights it.' : 'A trail torch. A fire and a husk light it.', ttorch_l: 'Lit. {A2} plants it.',
     coconut: 'In its husk. Face a rock and press {A} to husk it.', coconut_h: 'Husked. Face a rock and press {A} to crack it.', coconut_o: 'Open. Press {A} to drink and eat it.',
     fish: 'Cook it at the fire for a fuller belly.', grub: 'Cook it at the fire, or press {A} to eat it raw.', snail: 'Cook it at the fire.', crab: 'Cook it at the fire.', clam: 'Cook it at the fire.',
     cassava: 'It has to be cooked. Take it to the fire.', chicken: 'It has to be cooked. Take it to the fire.', egg: 'Cook it at the fire.',
@@ -2129,8 +2129,9 @@
     if (!holdable(l.item)) { const o = G.OBJECTS[G.mapId + ':' + q.x + ',' + q.y]; if (o) G.runScript(o); return true; }   // an idol, a note: into the pack, as before
     if (TRAIL[l.item] && TRAIL[f.hand] && l.item !== f.hand) {   // one of the two is burning: flame passes from torch to torch
       const here0 = ISLAND.where(G.mapId, q.x, q.y);
-      if (carried('husk') < 1) { G.audio.sfx('bump'); G.toast('IT NEEDS A HUSK'); return true; }   // the one being lit burns a husk (Tom, 2026-12-10)
-      f.husk--; doer('torch');   // (a quarter doer point a lighting, 2026-12-11)
+      if (!CAT.PARK.torchFuel) { if (carried('husk') < 1) { G.audio.sfx('bump'); G.toast('IT NEEDS A HUSK'); return true; }   // the one being lit burns a husk (Tom, 2026-12-10)
+        f.husk--; }   // (PARKED 2026-12-27: no fuel)
+      doer('torch');   // (a quarter doer point a lighting, 2026-12-11)
       if (f.hand === 'ttorch_l') { const g = ground().find(o => same(o, here0)); if (g) { liftAt(here0); g.item = 'ttorch_l'; g.lit = Date.now(); layAt(g, 'ttorch_l'); crewSave(); } }
       else { f.hand = 'ttorch_l'; f.handLit = Date.now(); }
       G.audio.sfx('select'); G.flash && G.flash(2); G.toast('LIT'); wire.lastSent = ''; G.autosave(); return true; }
@@ -2186,13 +2187,13 @@
         liftAt(w); g.item = 'bucket' + (m ? '_' + m : ''); layAt(w, g.item); f.hand = id === 'canteen' ? 'canteen_f' : 'canteen'; crewSave(); G.audio.sfx('select'); wire.lastSent = ''; G.autosave(); }; }
     if (id === 'canteen_f') return async () => { f.hand = 'canteen'; thirst().v = 1; G.audio.sfx('select'); wire.lastSent = ''; G.toast('THIRST: HIGH. ' + THIRST.pts[3] + ' AN HOUR'); G.autosave(); };   // the canteen in the hands: A drinks
     const q = front(), lvl = eatLevel(id);
-    if (id === 'coconut' && rockAhead(q)) return () => work(q.x, q.y, 6, 'HUSK', async () => { f.hand = 'coconut_h'; f.husk = (f.husk || 0) + 1; G.audio.sfx('select'); G.toast('HUSK +1'); G.autosave(); });   // HUSKING, A STEP OF ITS OWN (Tom, 2026-12-10, 2026-12-11): the husk to your pack, the husked coconut kept or cracked
+    if (id === 'coconut' && rockAhead(q)) return () => work(q.x, q.y, 6, 'HUSK', async () => { f.hand = 'coconut_h'; if (!CAT.PARK.torchFuel) f.husk = (f.husk || 0) + 1; G.audio.sfx('select'); G.toast(CAT.PARK.torchFuel ? 'HUSKED' : 'HUSK +1'); G.autosave(); });   // HUSKING, A STEP OF ITS OWN (Tom, 2026-12-10, 2026-12-11): the husk to your pack, the husked coconut kept or cracked
     if (id === 'coconut_h' && rockAhead(q)) return () => work(q.x, q.y, 6, 'CRACK', async () => { f.hand = 'coconut_o'; G.audio.sfx('win'); G.toast(HAND_HINT.coconut_o); G.autosave(); });
     if (/^torch/.test(id) && fireAhead(q)) return async () => { G.audio.sfx('bump'); G.toast('IT LIGHTS AT TRIBAL'); };   // the tribal torch is lit only at Tribal's fire (Tom, 2026-12-07)
     if (TRAIL[id] && fireAhead(q)) {                            // a trail torch at the camp fire: a burning fire lights it. No flint lights a torch (Tom, 2026-12-07)
       const w = ISLAND.where(G.mapId, q.x, q.y), pit = (crew.things || []).find(c => c.kind === 'firepit' && same(c, w)), lit = !!pit && lvlAt(pit, Date.now()) > 0;
-      if (id === 'ttorch' && lit && carried('husk') < 1) return async () => { G.audio.sfx('bump'); G.toast('IT NEEDS A HUSK'); };   // a torch burns a coconut husk a night (Tom, 2026-12-10)
-      if (id === 'ttorch' && lit) return async () => { f.husk--; doer('torch'); f.hand = 'ttorch_l'; f.handLit = Date.now(); G.audio.sfx('select'); G.flash && G.flash(2); G.toast('LIT'); wire.lastSent = ''; G.autosave(); };
+      if (id === 'ttorch' && lit && !CAT.PARK.torchFuel && carried('husk') < 1) return async () => { G.audio.sfx('bump'); G.toast('IT NEEDS A HUSK'); };   // a torch burns a coconut husk a night (Tom, 2026-12-10)
+      if (id === 'ttorch' && lit) return async () => { if (!CAT.PARK.torchFuel) f.husk--; doer('torch'); f.hand = 'ttorch_l'; f.handLit = Date.now(); G.audio.sfx('select'); G.flash && G.flash(2); G.toast('LIT'); wire.lastSent = ''; G.autosave(); };
       if (id === 'ttorch') return async () => { G.audio.sfx('bump'); G.toast('THE FIRE IS COLD'); };
       return async () => { await fireUse(q.x, q.y); }; }
     if (fireAhead(q)) { const c0 = crewAt(G.mapId, q.x, q.y); if (c0 && c0.up && tapGive(() => upWants(c0.up).some(k => carried(k) > 0))) return async () => tapGive(() => upGive(c0)); return async () => { stow(true); await fireUse(q.x, q.y); }; }          // the fire's own choices: feed it, cook
