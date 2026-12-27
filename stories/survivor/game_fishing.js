@@ -77,7 +77,12 @@ window.SURVIVOR_G_FISH = function (HOST) {
     const sea = (x, y) => seaTile(G.islandGround(x, y)), land = (x, y) => { const t = G.islandGround(x, y); return typeof t === 'string' && 'sgp'.includes(t); };
     for (let y = c.y - SHOAL.band; y <= c.y + SHOAL.band; y++) for (let x = c.x - SHOAL.band; x <= c.x + SHOAL.band; x++) if (sea(x, y) && (land(x + 1, y) || land(x - 1, y) || land(x, y + 1) || land(x, y - 1))) out.push([x, y]);
     return (shallowMemo[camp] = out); };
-  const shoalSpot = (camp, i, gen) => { const l = shallows(camp); if (!l.length) return null; let seed = 0; for (let k = 0; k < camp.length; k++) seed = (seed * 31 + camp.charCodeAt(k)) % 65521; seed = (seed + Math.floor((HOST.crew.flintSalt || 0) / 1000)) % 65521; const q = l[Math.floor(HOST.mix(seed, gen * 977 + i, 547) * l.length)]; return { x: q[0], y: q[1] }; };
+  const shoalSpot = (camp, i, gen) => { const l = shallows(camp); if (!l.length) return null; let seed = 0; for (let k = 0; k < camp.length; k++) seed = (seed * 31 + camp.charCodeAt(k)) % 65521; seed = (seed + Math.floor((HOST.crew.flintSalt || 0) / 1000)) % 65521; const raw = g => Math.floor(HOST.mix(seed, g * 977 + i, 547) * l.length);
+    /* NEVER BACK IN THE SAME PLACE (2026-12-27; the rule is "it is back, full, somewhere else"). The place is a draw, and now and then two
+       draws running fell on one tile, so a shoal came back where it had been (shoal_test failed for that day's date). A draw that falls on
+       the place before it takes the next place along. */
+    const at = (g, deep) => { const r = raw(g); return g > 0 && deep < 6 && l.length > 1 && r === at(g - 1, deep + 1) ? (r + 1) % l.length : r; };
+    const q = l[at(gen, 0)]; return { x: q[0], y: q[1] }; };
   /* THEY MOVE ON (2026-12-09, from the third test season: one tribe's shoals came to lie where nobody could stand beside them, were never
      fished, so never moved, and that tribe never fished a shoal again). Every SHOAL.stay days all the shoals move on, full again,
      fished or not. So a bad place is never for long. */

@@ -19,6 +19,8 @@ with sync_playwright() as p:
     pg.click("#tools [data-tool=players]"); pg.wait_for_timeout(700)
     if "Tribes" not in ev("() => document.querySelector('#ptitle').textContent"): pg.click("#tools [data-tool=players]"); pg.wait_for_timeout(700)
     ev("() => { const r = [...document.querySelectorAll('#tab-cast .tcol button')].find(b => /PLAYER 4/.test(b.textContent)); r.click(); }"); pg.wait_for_timeout(2800)
+    try: pg.wait_for_function("() => { const t = CREWVIEW.tags(); return !t.farOut && CREWVIEW.people.filter(p => p.cast && p.cast.tribe === 0).every(p => t.names.includes(p.who)); }", timeout=12000)   # wait for the map to land and the tags to settle, not for a timer (2026-12-27: it failed on a busy machine)
+    except Exception: pass
     t = ev("() => CREWVIEW.tags()"); tribe = ev("() => CREWVIEW.people.filter(p => p.cast && p.cast.tribe === 0).map(p => p.who)")
     ok("close up at camp: every player of that tribe has a name tag (%d names)" % len(t["names"]), not t["farOut"] and all(n in t["names"] for n in tribe), [t, tribe])
     ok("close up: nobody has the far-out dot on their body", t["dots"] == 0, t["dots"]); pg.screenshot(path=SH+"1_camp.png")
