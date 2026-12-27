@@ -552,7 +552,35 @@ See it all on `survivor_balance.html`.
 - Computer players make torches only a little till their camp has a fire pit and a roofed shelter (BOTS.brain.needTorchEarly).
 - They build everything a player can: the list runs woodrack, torch stand, table, chair, platform, bench, trap, roof, big fire, raft. Builders with their mat weave the tribe's baskets, one of each kind. The big fire's stones are carried an armful a trip. With no shoal to fish, they fish from the tribe's raft. They fill heaps after Break and put the roof up on a platform. Bamboo, twine and fronds, an armful a trip; the machete straight back. The bench: half each.
 
-# Part 7: not built yet
+# Part 7: parked for season one
+
+## Parked for season one (Tom, 2026-12-27)
+Switched off, not removed: "parking these doesn't mean that we're getting rid of them as an idea." Each one's rule is still written in its own
+section above, and its code and numbers are still in the game. The switches are in `catalog.js`, PARK: `true` is parked, `false` brings it
+back exactly as it was. To look at one on a single device, put its name in the browser's storage as `survivor-unpark` (or `*` for all).
+The test of a parked thing runs with it brought back (`tests/sitecustomize.py`); `tests/season_one_test.py` checks the parked state.
+The question for each (Tom agreed): does a friend playing their first season need this to have fun? Add back what they miss.
+
+| Parked | Switch | What season one does without it |
+|---|---|---|
+| The fish trap | `trap` | Off BUILD, the host's list and the computer players' list. Fishing is the spear, the pole, the net, shoals, and the raft late on. |
+| Spearing fish on a dive | `diveSpear` | The dive stays, for searching: "the water is a hiding place". |
+| Made gear wearing out, and mending it | `gearWear` | A made pole and net last. |
+| The roof wearing thin in rain and storm, and mending it | `roofWear` | Built once, it stays. Only the host's Break and the sword take it down; it goes back for half, as before. |
+| The tarp's first rules (it stops roof wear; Break still takes the roof and the tarp lands beside it) | `tarpOld` | The tarp is still a prize. A shelter with the tarp on it is not broken, by Break or the sword (Tom, 04:58: "the tarp just prevents it from getting broken full stop"). |
+| A pillow on a mat paying more | `pillowPay` | A woven pillow can still be made, for looks. |
+| The real pillow as a prize | `realPillow` | Off the host's list. |
+| A mat on a bare platform paying more than on the ground | `platformBonus` | Two rates at night: a mat 0.25, a mat under a roof 0.5. In rain only a roof pays. |
+| Night snails | `nightSnails` | None come out. Their 0.35 a player a day is on the rock grubs: 0.85 (C). |
+| Clams | `clams` | Off the host's list. |
+| A snail in a log needing two to lift | `logSnails` | Found like anything else. |
+| A trail torch burning a husk to light, and burning out after three nights; a husk from every coconut | `torchFuel` | A torch still lights the map round it. Lit at a burning fire, it stays lit; Break puts it out, rain does not; relit at the fire. Coconuts give no husk. |
+
+- Stays as it is: shoals, the raft, the dive, the bench, the chair, the hammock, shore crabs, rock grubs, rest mode, Break.
+- The simulator after parking (2026-12-27): grades 100 / 88 / 76 (aim 100 / 85 / 75; 100 / 88 / 74 before); the perfect tribe of 6 works 42 minutes a player a day (52 before) with no empty bellies (0.3 before); of 12, 50 minutes and 0.6 empty (4.8 before).
+- Giving keeps both ways, each to get its own switch (see "Owned, given and stolen").
+
+# Part 8: not built yet
 
 ## Decided, not built
 - The journal becomes a real book (two facing pages), holds the schedule, and takes the schedule's place at the side of the backpack; its two sheets get picture icons.

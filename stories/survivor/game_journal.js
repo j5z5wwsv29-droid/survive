@@ -58,12 +58,12 @@ window.SURVIVOR_G_JOURNAL = function (HOST) {
     [1, 2, 3].forEach(v => row(hour, 'Belly ' + low(SN[v]) + ': ' + v, v));
     T.thirst.pts.forEach((p, i) => { if (i) row(hour, 'Thirst ' + low(TN[i]) + ': ' + num(p), p); });
     row(hour, 'Tribe fire: ' + T.fire.pts.slice(1).map(num).join(', '), Math.max.apply(null, T.fire.pts));
-    row(hour, 'Asleep, mat: ' + num(S.mat), S.mat); row(hour, 'Asleep, platform: ' + num(S.platform), S.platform); row(hour, 'Asleep, roof: ' + num(S.roof), S.roof);
-    row(hour, 'Woven pillow: +' + num(S.pillowWoven), S.pillowWoven);
+    row(hour, 'Asleep, mat: ' + num(S.mat), S.mat); if (S.platform !== S.mat) row(hour, 'Asleep, platform: ' + num(S.platform), S.platform); row(hour, 'Asleep, roof: ' + num(S.roof), S.roof);
+    if (S.pillowWoven > 0) row(hour, 'Woven pillow: +' + num(S.pillowWoven), S.pillowWoven);   // (a rate that is parked is not on the sheet)
     row(hour, 'Chair: ' + num(S.chair) + ' (' + S.chairHours + ' h a day)', S.chair);
     row(hour, 'Bench, two: ' + num(S.pair) + ' (' + S.pairHours + ' h)', S.pair);
     row(hour, 'Hammock: ' + num(S.hammock) + ' (' + S.hammockHours + ' h)', S.hammock);
-    row(each, 'Fish: ' + num(D.fish), D.fish); row(each, 'Snail: ' + num(D.snail), D.snail); row(each, 'Crab: ' + num(D.crab), D.crab);
+    row(each, 'Fish: ' + num(D.fish), D.fish); if (!CAT.PARK.nightSnails) row(each, 'Snail: ' + num(D.snail), D.snail); row(each, 'Crab: ' + num(D.crab), D.crab);
     row(each, 'Torch lit: ' + num(D.torch), D.torch); row(each, 'Stick on fire: ' + num(D.wood), D.wood); row(each, 'Piece built: ' + num(D.build), D.build);
     L.push('POINTS AN HOUR'); hour.sort(big).forEach(q => L.push(q[1])); L.push(''); L.push('POINTS EACH'); each.sort(big).forEach(q => L.push(q[1]));
     /* REST MODE, in the rules sheet (Tom, 2026-12-13, 19:24: "It will be in the rules sheet"): what the fire pays you while you are away */
@@ -75,7 +75,7 @@ window.SURVIVOR_G_JOURNAL = function (HOST) {
   function costs() {
     const row = b => cap(b.name) + (b.pts ? ' (' + num(b.pts) + ')' : '') + '\n ' + Object.keys(b.needs || {}).map(k => b.needs[k] + ' ' + k).join(', ');
     /* CHEAPEST FIRST (Tom, 2026-12-11, 19:48): one list, by how many pieces a thing takes in all; what is built and what is made together */
-    const all = Object.keys(CAT.BUILDS).map(k => CAT.BUILDS[k]).concat(Object.keys(CAT.CRAFTS).map(k => CAT.CRAFTS[k])), cost = b => Object.keys(b.needs || {}).reduce((n, k) => n + b.needs[k], 0);
+    const all = Object.keys(CAT.BUILDS).map(k => CAT.BUILDS[k]).filter(b => !b.parked).concat(Object.keys(CAT.CRAFTS).map(k => CAT.CRAFTS[k])), cost = b => Object.keys(b.needs || {}).reduce((n, k) => n + b.needs[k], 0);
     return ['CHEAPEST FIRST', '(camp points)'].concat(all.map((b, i) => [cost(b), i, b]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(q => row(q[2]))).join('\n');
   }
   /* the box you type in. One page, its letters counted, DONE. */

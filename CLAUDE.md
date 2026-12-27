@@ -9,6 +9,7 @@ How to work:
 - Log decisions in `DESIGN.md` in one batch at the end of the session, with the date and Tom's words.
 - Quick tests for what changed; the full sweep (`stories/survivor/tests`, about 70 minutes) only when several builds have stacked up or shared files changed. Say when one is due.
 - New tests wait for the thing to happen (`wait_for_function`), not for a timer.
+- Season one is played with the core. What is parked is switched off in `catalog.js` (PARK), listed in `RULES.md` ("Parked for season one"), never removed. A new thing is asked the same question first: does a friend playing their first season need it?
 - After a change to plants, camps or the set: `python3 tools/survivor_even.py`.
 - Measure before and after any speed work.
 - Tom is not a programmer. Lead on the technical side: recommend the standard way, say why, and push back when a request would be built wrong. Plain words, one next step at a time.

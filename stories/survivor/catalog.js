@@ -355,12 +355,43 @@
 
   /* ================================================================ VIEWS =================================================================
      The same data in the shapes the game has always used. Nothing below holds a value of its own. */
+  /* PARKED FOR SEASON ONE (Tom, 2026-12-27, 00:23 to 05:02: "parking these doesn't mean that we're getting rid of them as an idea"). The
+     first real season is played with the core; each thing here is switched off, not removed: its code, its numbers and its rule (RULES.md,
+     "Parked for season one") all stay. true = parked. Set one to false and that thing is back exactly as it was. Nothing else reads the
+     numbers below: every gate in the game asks PARK. */
+  const PARK = {
+    trap: true,           // the fish trap: off the BUILD list, the host's list and the computer players' want list (one already standing still works)
+    diveSpear: true,      // spearing fish on a dive (the dive stays, for searching)
+    gearWear: true,       // a made pole and a made net wearing out, and their mending
+    roofWear: true,       // the frond roof wearing thin in rain and storm, and its mending
+    pillowPay: true,      // a pillow on a mat paying more (a woven one can still be made, for looks)
+    realPillow: true,     // the real pillow, off the host's list of prizes
+    platformBonus: true,  // a mat on a bare platform paying more than one on the ground
+    nightSnails: true,    // night snails round camp (their share of the food goes to the rock grubs)
+    clams: true,          // clams, off the host's list
+    logSnails: true,      // a snail in a log needing two to lift (it is found like anything else)
+    torchFuel: true,      // a trail torch burning a husk to light, and burning out after TUNE.ttorch.nights; coconuts give no husk
+    tarpOld: true         // the tarp's first rules (it stops roof wear; Break and the sword still take the roof, the tarp lands beside it). Parked: a shelter with the tarp on it is not broken, by Break or the sword (Tom, 04:58: "the tarp just prevents it from getting broken full stop")
+  };
+  /* BRING ONE BACK ON THIS DEVICE ONLY, to look at it or to test it: in the browser's storage, 'survivor-unpark' = the names, with commas
+     ('trap,roofWear'), or '*' for all of them. The tests of a parked thing run that way (tests/sitecustomize.py). */
+  try { const u = typeof localStorage !== 'undefined' && localStorage.getItem('survivor-unpark'); if (u) String(u).split(',').forEach(k => { k = k.trim(); if (k === '*') Object.keys(PARK).forEach(q => { PARK[q] = false; }); else if (k in PARK) PARK[k] = false; }); } catch (e) { /* no storage: as set above */ }
+  const NEVER = 1e9, WAS = { poleLasts: TUNE.pole.lasts, netLasts: TUNE.net.lasts, roofRain: TUNE.roof.rain, roofStorm: TUNE.roof.storm, pillowWoven: TUNE.sleep.pillowWoven, pillowReal: TUNE.sleep.pillowReal, platform: TUNE.sleep.platform, snail: TUNE.snail.perHead, grub: RESOURCES.rock.gives.grub.perHead, nights: TUNE.ttorch.nights };   // (what each dial was, for the balance page and the rules page)
+  if (PARK.gearWear) { TUNE.pole.lasts = NEVER; TUNE.net.lasts = NEVER; }
+  if (PARK.roofWear) { TUNE.roof.rain = NEVER; TUNE.roof.storm = NEVER; }
+  if (PARK.pillowPay) { TUNE.sleep.pillowWoven = 0; TUNE.sleep.pillowReal = 0; }
+  if (PARK.platformBonus) TUNE.sleep.platform = TUNE.sleep.mat;
+  if (PARK.nightSnails) { RESOURCES.rock.gives.grub.perHead = +(RESOURCES.rock.gives.grub.perHead + TUNE.snail.perHead).toFixed(2); TUNE.snail.perHead = 0; }   // (C) the same food at camp, from fewer critters
+  if (PARK.torchFuel) { TUNE.ttorch.nights = NEVER; THINGS.husk.parked = true; }
+  if (PARK.trap) BUILDS.trap.parked = true;
+  if (PARK.clams) THINGS.clam.parked = true;
+  if (PARK.realPillow) THINGS.pillow.parked = true;
   const ids = Object.keys(THINGS), having = k => ids.filter(id => THINGS[id][k]);
   const mapOf = (list, f) => { const o = {}; list.forEach(id => { o[id] = f(id); }); return o; };
   const VIEWS = {
     WORD: () => mapOf(having('word'), id => THINGS[id].word),
     PILE: () => having('pile').sort((a, b) => THINGS[a].pileAt - THINGS[b].pileAt).map(id => [id, THINGS[id].pile]),
-    CATS: () => CATEGORIES.map(c => [c, ids.filter(id => THINGS[id].cat === c).map(id => [id, THINGS[id].host])]),
+    CATS: () => CATEGORIES.map(c => [c, ids.filter(id => THINGS[id].cat === c && !THINGS[id].parked).map(id => [id, THINGS[id].host])]),   // (a parked thing is off the host's list)
     FOOD: () => mapOf(having('food'), id => THINGS[id].food),
     SMART_WORD: () => mapOf(having('tribeTool'), id => THINGS[id].word),
     BLADE: () => mapOf(having('blade'), () => 1), FOUND: () => mapOf(having('found'), () => 1), NEEDS_BOX: () => mapOf(having('needsBox'), () => 1), TRAIL: () => mapOf(having('trail'), () => 1),
@@ -373,7 +404,7 @@
     KINDS: () => Object.keys(FIXTURES).filter(k => FIXTURES[k].hides).map(k => [k, FIXTURES[k].host]),
     CAMP: () => Object.keys(FIXTURES).filter(k => FIXTURES[k].camp).map(k => [k, FIXTURES[k].host]),
     BOXK: () => Object.keys(BOXES).map(k => [k, BOXES[k].host]),
-    BUILT: () => Object.keys(BUILDS).filter(k => BUILDS[k].host).map(k => [k, BUILDS[k].host]).concat(Object.keys(FIXTURES).filter(k => FIXTURES[k].built).map(k => [k, FIXTURES[k].host])),
+    BUILT: () => Object.keys(BUILDS).filter(k => BUILDS[k].host && !BUILDS[k].parked).map(k => [k, BUILDS[k].host]).concat(Object.keys(FIXTURES).filter(k => FIXTURES[k].built).map(k => [k, FIXTURES[k].host])),
     WELLS: () => Object.keys(FIXTURES).filter(k => FIXTURES[k].well).map(k => [k, FIXTURES[k].host]),
     WORLD: () => { const c = RESOURCES.tree.camp; return { reach: c.band[1], trees: c.n, rings: c.rings, clear: SPAWN_CLEAR }; },
     PALM: () => { const c = RESOURCES.palm.gives.coconut, p = RESOURCES.palm.camp; return { each: c.each, gaps: c.gaps, n: p.n, perHead: p.perHead }; },
@@ -422,7 +453,7 @@
   /* DISGUISES (Tom, 2026-12-14, 04:04 to 04:14: "disguise an item"): the looks a thing can wear till it is revealed. The look is drawn
      (story_art.js, veil_<key>); A reveals it (data.js). The auction's lots wear the cover. */
   const VEILS = [['cover', 'The auction cover'], ['parcel', 'A parcel'], ['bush', 'A bush'], ['mound', 'A sand pile']];
-  const CAT = { THINGS, CATEGORIES, PRESETS, POWERS, BOXES, BUILDS, CRAFTS, FIXTURES, RESOURCES, SPAWN_MAX, SPAWN_CLEAR, TUNE, BOTS, LABELS, VIEWS, VEILS, grow, take, rain };
+  const CAT = { THINGS, CATEGORIES, PRESETS, POWERS, BOXES, BUILDS, CRAFTS, FIXTURES, RESOURCES, SPAWN_MAX, SPAWN_CLEAR, TUNE, BOTS, LABELS, VIEWS, VEILS, PARK, WAS, grow, take, rain };
   root.SURVIVOR_CATALOG = CAT; if (root.G) root.G.SURVIVOR_CATALOG = CAT;
   if (typeof module !== 'undefined' && module.exports) module.exports = CAT;
 })(typeof window !== 'undefined' ? window : globalThis);
