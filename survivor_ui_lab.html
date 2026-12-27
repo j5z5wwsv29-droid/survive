@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1c1c1e">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>SURVIVE: host screen experiments</title>
+<!-- A TEST PAGE (Tom, 2026-12-02): "can we do an experiment, in a test environment, to test UI options? ... more like
+     an Adobe style where the map is the work space and there are buttons on the sides and bottom and top ... tool
+     sets, or buttons that slide up a tool panel for that button."
+     Three layouts of the host's screen to try on a phone. NOTHING HERE IS WIRED TO THE GAME: the buttons only show
+     what would be there. The map is the real set, drawn from the same chart as the game (stories/survivor/set_chart.js).
+     The real host page is survivor_crew.html and is not touched by this file. When a layout is chosen it gets built
+     there and this page can be deleted. -->
+<style>
+  :root { --ink: #1c1c1e; --soft: #6b6b70; --line: #d9d9de; --card: #fff; --bg: #f2f2f7; --blue: #0a66d8; --blue-soft: #e4effc; --dark: #1c1c1e; --dark2: #2c2c30; --red: #c9302c; --green: #1f8a4c; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--dark); color: var(--ink); font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; overflow: hidden; overscroll-behavior: none; -webkit-user-select: none; user-select: none; padding-top: env(safe-area-inset-top); display: flex; flex-direction: column; height: 100dvh; }
+  button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+  #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #2866a8; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* ---- which layout: a small switch that is part of the test page, not of any layout ---- */
+  #which { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); display: flex; background: rgba(28, 28, 30, .86); border-radius: 10px; padding: 2px; z-index: 30; }
+  #which button { color: #c9c9d0; font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 8px; white-space: nowrap; }
+  #which button.on { background: #fff; color: var(--ink); }
+  #note { position: absolute; left: 50%; top: 44px; transform: translateX(-50%); background: rgba(28, 28, 30, .8); color: #fff; font-size: 11px; padding: 3px 9px; border-radius: 9px; z-index: 30; white-space: nowrap; pointer-events: none; }
+  body.open #which, body.open #note { display: none; }   /* out of the way while a tool panel is open */
+  body[data-ui="B"] #which, body[data-ui="B"] #note { left: calc(50% + 29px); font-size: 11px; } body[data-ui="B"] #which button { padding: 5px 6px; font-size: 11px; }
+  body[data-ui="B"] #which, body[data-ui="C"] #which { top: 10px; } body[data-ui="B"] #note, body[data-ui="C"] #note { top: 46px; }
+
+  .tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #e6e6ea; font-size: 10.5px; font-weight: 600; min-width: 50px; min-height: 50px; border-radius: 10px; }
+  .tool .em { font-size: 24px; line-height: 1.1; height: 28px; display: block; } #sideC .tool .em { font-size: 19px; height: 22px; }
+  #barA .tool, #barC .tool { min-height: 58px; }
+  .tool.on { color: #fff; background: var(--blue); }
+  .tool.lit { color: #ffd76a; }
+  .pill { background: rgba(28, 28, 30, .86); color: #fff; border-radius: 10px; padding: 6px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .go { background: var(--green); color: #fff; border-radius: 9px; padding: 6px 12px; font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .go.small { padding: 5px 10px; font-size: 12.5px; } .go.done { background: #d9d9de; color: #6b6b70; }
+  .hide { display: none !important; }
+
+  /* ---- the tool panel: what a tool button opens ---- */
+  #panel { position: absolute; background: var(--bg); z-index: 20; display: flex; flex-direction: column; transition: transform .22s ease; box-shadow: 0 -2px 14px rgba(0, 0, 0, .3); }
+  #panel header { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; flex: none; }
+  #panel header b { font-size: 16px; flex: 1; } #panel header button { color: var(--soft); font-size: 22px; line-height: 1; width: 32px; height: 30px; }
+  #body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 12px 14px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  h3 { margin: 12px 2px 6px; font-size: 12.5px; color: var(--soft); font-weight: 600; text-transform: none; }
+  .card { background: var(--card); border-radius: 12px; padding: 4px 12px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); } .row:last-child { border-bottom: 0; }
+  .row .t { font-weight: 600; } .row .s { color: var(--soft); font-size: 12.5px; } .row .grow { flex: 1; min-width: 0; }
+  .row .time { width: 58px; color: var(--soft); font-size: 12.5px; font-variant-numeric: tabular-nums; flex: none; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+  .item { border: 2px solid #d9d2c0; background: #f6f1e4; border-radius: 10px; padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: #3a342a; flex: none; }
+  .item i { width: 40px; height: 40px; border-radius: 8px; display: block; } .item.on { border-color: var(--blue); background: var(--blue-soft); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; }
+  .chips button { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 5px 12px; font-size: 13px; white-space: nowrap; flex: none; } .chips button.on { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+  /* the day as a timeline (Tom: "can the timeline look less like an iPhone alarm clock view"): a bar for the whole day
+     with a needle at now, then the events on a line: done ones faded, the next one big, the later ones small */
+  .daybar { position: relative; height: 34px; margin: 6px 6px 2px; }
+  .daybar .track { position: absolute; left: 0; right: 0; top: 14px; height: 6px; border-radius: 3px; background: #d9d9de; overflow: hidden; } .daybar .track i { display: block; height: 100%; background: var(--green); }
+  .daybar .tick { position: absolute; top: 9px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--card); border: 3px solid #b9b9c4; } .daybar .tick.done { border-color: var(--green); background: var(--green); } .daybar .tick.next { border-color: var(--green); width: 20px; height: 20px; top: 7px; margin-left: -10px; }
+  .daybar .needle { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); } .daybar .needle::after { content: 'now'; position: absolute; top: -3px; left: 5px; font-size: 10px; font-weight: 700; color: var(--red); }
+  .ends { display: flex; justify-content: space-between; color: var(--soft); font-size: 11px; margin: 0 2px 8px; }
+  .line { position: relative; padding-left: 26px; } .line::before { content: ''; position: absolute; left: 9px; top: 6px; bottom: 6px; width: 2px; background: #cfcfd6; }
+  .stop { position: relative; padding: 5px 0; display: flex; align-items: center; gap: 10px; } .stop::before { content: ''; position: absolute; left: -22px; top: 50%; width: 12px; height: 12px; margin-top: -6px; border-radius: 50%; background: var(--bg); border: 2px solid #b9b9c4; }
+  .stop.done { opacity: .5; } .stop.done::before { background: var(--green); border-color: var(--green); }
+  .stop .w { flex: 1; min-width: 0; } .stop .w b { font-weight: 600; } .stop .w small { color: var(--soft); font-size: 12px; margin-left: 6px; }
+  .stop .mini { border: 1.5px solid var(--green); color: var(--green); border-radius: 8px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+  .stop.next { background: var(--card); border-radius: 14px; padding: 12px; margin: 6px 0 6px -4px; display: block; box-shadow: 0 1px 6px rgba(0, 0, 0, .12); } .stop.next::before { left: -18px; width: 16px; height: 16px; margin-top: -8px; border: 3px solid var(--green); background: var(--card); }
+  .stop.next .up { color: var(--green); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; } .stop.next .big { font-size: 19px; font-weight: 700; line-height: 1.2; } .stop.next .where { color: var(--soft); font-size: 13px; margin-bottom: 10px; }
+  .stop.next .go { display: block; width: 100%; padding: 11px; font-size: 15px; border-radius: 11px; }
+  .nowline { position: relative; margin: 2px 0 2px -26px; padding-left: 26px; color: var(--red); font-size: 11px; font-weight: 700; } .nowline::before { content: ''; position: absolute; left: 4px; top: 50%; width: 12px; height: 2px; background: var(--red); }
+  .hand { display: flex; gap: 8px; margin-top: 4px; } .hand button { flex: 1; background: var(--card); border-radius: 10px; padding: 9px 4px; font-size: 12.5px; font-weight: 600; }
+  .seg2 { display: flex; background: #e3e3e8; border-radius: 10px; padding: 2px; margin: 2px 0 4px; } .seg2 button { flex: 1; padding: 7px; border-radius: 8px; font-weight: 600; font-size: 14px; color: var(--soft); } .seg2 button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+  .chips.wrap { flex-wrap: wrap; overflow: visible; padding-bottom: 2px; }
+  .how { display: flex; gap: 8px; } .how button { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 9px 8px; text-align: left; display: flex; flex-direction: column; gap: 2px; } .how button small { color: var(--soft); font-size: 11.5px; } .how button.on { border-color: var(--blue); background: var(--blue-soft); }
+  .go.fire { display: block; width: 100%; margin-top: 12px; padding: 13px 8px; font-size: 14.5px; border-radius: 12px; white-space: normal; }
+  .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .fgrid button { background: var(--card); border-radius: 11px; padding: 10px; text-align: left; font-weight: 600; font-size: 13.5px; display: flex; align-items: center; gap: 8px; } .fgrid button span { font-size: 18px; }
+  .arow { display: flex; gap: 8px; align-items: center; } .sw { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; } .sw.on { background: var(--red); border-color: var(--red); color: #fff; }
+  .tag { background: #ececf1; color: #55555c; border-radius: 7px; padding: 2px 7px; font-size: 11.5px; font-weight: 600; white-space: nowrap; } .row.sel { background: var(--blue-soft); margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+  h3 small { font-weight: 500; }
+  .backlink { color: var(--blue); font-weight: 600; padding: 4px 2px; font-size: 14px; }
+  .pc { display: flex; gap: 12px; align-items: center; background: var(--card); border-radius: 14px; padding: 12px; margin-top: 4px; } .pc .face { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 24px; text-shadow: 0 1px 2px rgba(0, 0, 0, .4); flex: none; } .pc .nm { font-size: 19px; font-weight: 700; line-height: 1.2; } .pc .s { color: var(--soft); font-size: 12.5px; }
+  .belly { position: relative; height: 18px; border-radius: 9px; background: #d9d9de; overflow: visible; margin: 0 24% 2px 2px; } .belly .lo, .belly .hi { position: absolute; top: 0; bottom: 0; } .belly .lo { left: 0; width: 45%; border-right: 2px solid #fff; } .belly b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 9px; background: #e8a020; } .belly u { position: absolute; left: 100%; top: 0; bottom: 0; background: var(--green); border-radius: 0 9px 9px 0; margin-left: 3px; }
+  .giving { background: var(--blue-soft); color: var(--ink); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 13.5px; } .giving button { color: var(--blue); font-weight: 600; float: right; }
+  .say { display: flex; gap: 8px; } .say input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 9px; min-height: 38px; padding: 0 10px; font: inherit; background: var(--card); -webkit-user-select: text; user-select: text; }
+  .strip { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; padding: 2px 0 4px; scrollbar-width: none; overscroll-behavior: contain; } .strip::-webkit-scrollbar { display: none; }
+  .ev { background: var(--card); border-radius: 12px; padding: 8px 10px; flex: none; width: 150px; display: flex; flex-direction: column; gap: 6px; } .ev .s { color: var(--soft); font-size: 12px; } .ev.now { box-shadow: inset 0 0 0 2px var(--green); }
+  .who { background: var(--card); border-radius: 12px; padding: 8px 10px; flex: none; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+
+  /* ================= A: tools along the bottom, a tall panel slides up ================= */
+  #barA { flex: none; display: flex; justify-content: space-around; align-items: center; background: var(--dark); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); z-index: 25; }
+  body[data-ui="A"] #panel { left: 0; right: 0; bottom: 0; height: 58%; border-radius: 16px 16px 0 0; transform: translateY(105%); }
+  body[data-ui="A"].open #panel { transform: none; }
+  #topA { position: absolute; left: 10px; right: 10px; top: 74px; display: flex; justify-content: flex-end; z-index: 5; pointer-events: none; } #topA > * { pointer-events: auto; }
+
+  /* ================= B: a rail of tools down the side, a drawer slides out beside it ================= */
+  #topB { flex: none; display: flex; align-items: center; gap: 8px; background: var(--dark); color: #fff; padding: 6px 10px; z-index: 25; }
+  #topB .when { font-weight: 600; font-size: 13.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #topB .when small { color: #a9a9b2; font-weight: 500; }
+  #railB { position: absolute; left: 0; top: 0; bottom: 0; width: 58px; background: var(--dark); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); z-index: 25; }
+  #railB .gap { flex: 1; }
+  body[data-ui="B"] #panel { left: 58px; top: 0; bottom: 0; width: min(78%, 330px); transform: translateX(-120%); box-shadow: 4px 0 14px rgba(0, 0, 0, .3); padding-bottom: env(safe-area-inset-bottom); }
+  body[data-ui="B"].open #panel { transform: none; }
+
+  /* ================= C: top bar, map tools on the right edge, work tools along the bottom, a short tray ================= */
+  #topC { flex: none; display: flex; align-items: center; gap: 8px; background: var(--dark); color: #fff; padding: 6px 10px; z-index: 25; }
+  #topC .when { font-weight: 600; font-size: 13.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #topC .when small { color: #a9a9b2; font-weight: 500; }
+  #sideC { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; background: rgba(28, 28, 30, .86); border-radius: 12px; padding: 4px; z-index: 5; transition: top .22s ease; }
+  #sideC .tool { min-width: 44px; min-height: 44px; font-size: 9.5px; }
+  body[data-ui="C"].open #sideC { top: 34%; }
+  #barC { flex: none; display: flex; justify-content: space-around; align-items: center; background: var(--dark); padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); z-index: 25; }
+  body[data-ui="C"] #panel { left: 0; right: 0; bottom: 0; height: 190px; background: var(--dark2); color: #fff; transform: translateY(105%); box-shadow: none; }
+  body[data-ui="C"].open #panel { transform: none; }
+  body[data-ui="C"] #panel header { padding: 8px 12px 2px; } body[data-ui="C"] #panel header b { font-size: 13px; color: #c9c9d0; } body[data-ui="C"] #panel header button { color: #c9c9d0; }
+  body[data-ui="C"] #body { overflow: hidden; padding: 2px 12px 8px; color: var(--ink); }
+  body[data-ui="C"] h3 { display: none; }
+  body[data-ui="C"] .chips button { background: #3a3a3f; border-color: #3a3a3f; color: #e6e6ea; } body[data-ui="C"] .chips button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+  body[data-ui="C"] .say input { background: #3a3a3f; border-color: #3a3a3f; color: #fff; }
+
+  body:not([data-ui="A"]) .onlyA, body:not([data-ui="B"]) .onlyB, body:not([data-ui="C"]) .onlyC { display: none !important; }
+  #toast { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(28, 28, 30, .92); color: #fff; border-radius: 10px; padding: 8px 14px; font-size: 13.5px; z-index: 40; max-width: 86%; text-align: center; pointer-events: none; transition: opacity .2s; }
+  body.open[data-ui="A"] #toast { bottom: calc(58% + 10px); } body.open[data-ui="C"] #toast { bottom: 200px; }
+</style>
+</head>
+<body data-ui="A">
+<div id="topB" class="onlyB"><div class="when">Day 2 &middot; 12:10 pm <small>&middot; next: Reward challenge 12:30</small></div><button type="button" class="go small" data-go="Reward challenge">GO LIVE</button></div>
+<div id="topC" class="onlyC"><div class="when">Day 2 &middot; 12:10 pm <small>&middot; next: Reward challenge 12:30</small></div><button type="button" class="go small" data-go="Reward challenge">GO LIVE</button></div>
+<div id="stage">
+  <canvas id="map"></canvas>
+  <div id="which"><button type="button" data-ui="A">A &middot; Bottom tools</button><button type="button" data-ui="B">B &middot; Side rail</button><button type="button" data-ui="C">C &middot; Top, side, bottom</button></div>
+  <div id="note">Experiment: buttons are not wired to the game</div>
+  <div id="topA" class="onlyA"><span class="pill">Day 2 &middot; 12:10 pm</span></div>
+  <div id="railB" class="onlyB"></div>
+  <div id="sideC" class="onlyC"></div>
+  <aside id="panel"><header><b id="ptitle"></b><button type="button" id="close" aria-label="Close">&times;</button></header><div id="body"></div></aside>
+  <div id="toast" style="opacity:0"></div>
+</div>
+<div id="barA" class="onlyA"></div>
+<div id="barC" class="onlyC"></div>
+
+<script>window.G = {};</script>
+<script src="stories/survivor/set_chart.js?v=8"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (s, r) => (r || document).querySelector(s);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const B = document.body;
+
+  /* ---------------- the map: the real set, from the game's own chart (one dot is one square of the chart) ---------------- */
+  /* the same colours the host's page uses when it is zoomed out (crew.js, INK): copied here only because this page is a throwaway test */
+  const INK = { '~': '#2866a8', '.': '#c8ebc0', j: '#259b6c', c: '#8cc47c', o: '#dcd98f', d: '#b4e09a', h: '#b9a79c', a: '#f8e3a1' };
+  const SET = window.G.ISLAND_SET, chart = window.G.ISLAND_CHART, K = SET.k, CW = chart[0].length, CH = chart.length;
+  const pic = document.createElement('canvas'); pic.width = CW; pic.height = CH;
+  (function () { const x = pic.getContext('2d'); x.fillStyle = INK['~']; x.fillRect(0, 0, CW, CH); chart.forEach((row, y) => { let a = 0; while (a < CW) { const c = row[a]; let b = a + 1; while (b < CW && row[b] === c) b++; if (c !== '~') { x.fillStyle = INK[c] || INK['.']; x.fillRect(a, y, b - a, 1); } a = b; } }); })();
+  const cv = $('#map'), ctx = cv.getContext('2d'), stage = $('#stage');
+  let W = 0, H = 0, dpr = 1; const view = { s: 3, x: 0, y: 0 };
+  const TRIBES = [['NIU', '#d6453d', 6, 4480, 2550], ['VONU', '#2866a8', 6, 4560, 2990], ['SAQA', '#f8e3a1', 6, 4010, 3060]];   // made-up places near Tavua's three camps, for the look of it
+  let areas = false, armed = null, drops = [], areaSel = null, giveTo = null;
+  function size() { const r = stage.getBoundingClientRect(); dpr = Math.min(3, devicePixelRatio || 1); W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); draw(); }
+  function centre(cx, cy, s) { view.s = s; view.x = W / 2 - cx * s; view.y = H / 2 - cy * s; }
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = false; ctx.fillStyle = INK['~']; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(pic, view.x, view.y, CW * view.s, CH * view.s);
+    const X = t => view.x + t / K * view.s, Y = t => view.y + t / K * view.s;
+    const path = b => { const p = b.line || []; if (!p.length) return false; ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))); ctx.closePath(); return true; };
+    if (areas && SET.bounds) { ctx.strokeStyle = '#d6453d'; ctx.lineWidth = 2; SET.bounds.forEach(b => { if (path(b)) ctx.stroke(); }); }
+    if (areaSel && path(areaSel)) { ctx.fillStyle = 'rgba(214, 69, 61, .22)'; ctx.fill(); ctx.strokeStyle = '#d6453d'; ctx.lineWidth = 3.5; ctx.stroke(); }
+    ctx.font = '700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    drops.forEach(d => { const x = X(d.x), y = Y(d.y); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 9, 0, 6.3); ctx.fill(); ctx.strokeStyle = '#0a66d8'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fillStyle = d.c; ctx.beginPath(); ctx.arc(x, y, 5, 0, 6.3); ctx.fill(); });
+    TRIBES.forEach(t => { const x = X(t[3]), y = Y(t[4]), label = t[0] + '  ' + t[2], w = ctx.measureText(label).width + 34; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 11, w, 22, 11); else ctx.rect(x - w / 2, y - 11, w, 22); ctx.fill(); ctx.stroke(); ctx.fillStyle = t[1]; ctx.beginPath(); ctx.arc(x - w / 2 + 12, y, 6, 0, 6.3); ctx.fill(); ctx.fillStyle = '#1c1c1e'; ctx.fillText(label, x - w / 2 + 23, y + 0.5); });
+  }
+  /* drag with one finger, pinch with two, wheel on a computer */
+  const pts = new Map(); let moved = 0, pinch = null;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) moved = 0; pinch = null; });
+  cv.addEventListener('pointermove', e => {
+    const was = pts.get(e.pointerId); if (!was) return; const r = cv.getBoundingClientRect();
+    if (pts.size === 1) { view.x += e.clientX - was[0]; view.y += e.clientY - was[1]; moved += Math.abs(e.clientX - was[0]) + Math.abs(e.clientY - was[1]); }
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { const a = [...pts.values()], d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), mx = (a[0][0] + a[1][0]) / 2 - r.left, my = (a[0][1] + a[1][1]) / 2 - r.top; if (pinch) zoomAt(mx, my, d / pinch); pinch = d; moved = 99; }
+    draw();
+  });
+  const up = e => { const had = pts.has(e.pointerId), one = pts.size === 1; pts.delete(e.pointerId); pinch = null; if (had && one && moved < 8) tapMap(e); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.15 : 1 / 1.15); draw(); }, { passive: false });
+  function zoomAt(mx, my, f) { const s = Math.max(0.25, Math.min(24, view.s * f)), k = s / view.s; view.x = mx - (mx - view.x) * k; view.y = my - (my - view.y) * k; view.s = s; }
+  function tapMap(e) {
+    const r = cv.getBoundingClientRect(), tx = (e.clientX - r.left - view.x) / view.s * K, ty = (e.clientY - r.top - view.y) / view.s * K;
+    if (armed) { drops.push({ x: tx, y: ty, c: armed[1] }); say(armed[0] + ' placed (pretend).'); armed = null; draw(); if (B.dataset.ui !== 'A') render(); return; }
+    if (B.classList.contains('open')) openTool(null);          // tapping the work space puts the tool panel away
+  }
+
+  /* ---------------- the tools: one list, laid out three ways ---------------- */
+  /* ICONS ARE EMOJI (Tom, 2026-12-02: "The 8bit icons are bad. Let's use emojis. Gear for gear." His picks:
+     gear, person, speech bubble, cart, map, clapper board). */
+  const TOOLS = { run: ['Run', '\uD83C\uDFAC'], items: ['Items', '\uD83D\uDED2'], players: ['Players', '\uD83D\uDC64'], talk: ['Talk', '\uD83D\uDCAC'], areas: ['Areas', '\uD83D\uDDFA\uFE0F'], gear: ['Settings', '\u2699\uFE0F'],
+    all: ['All', '\u2922'], zin: ['Zoom in', '\uFF0B'], zout: ['Zoom out', '\uFF0D'], rec: ['Record', '\u23FA\uFE0F'] };
+  Object.keys(TOOLS).forEach(k => { TOOLS[k][1] = '<span class="em">' + TOOLS[k][1] + '</span>'; });
+  const PANELS = ['run', 'items', 'players', 'talk', 'areas'];
+  let tool = null, cat = 'Food';
+  function btn(id) { const b = el('button', 'tool', TOOLS[id][1] + '<span>' + TOOLS[id][0] + '</span>'); b.type = 'button'; b.dataset.tool = id; b.setAttribute('aria-label', TOOLS[id][0]); return b; }
+  function build() {
+    const a = $('#barA'); a.innerHTML = ''; ['run', 'items', 'players', 'talk', 'areas', 'gear'].forEach(id => a.appendChild(btn(id)));
+    const b = $('#railB'); b.innerHTML = ''; ['run', 'items', 'players', 'talk'].forEach(id => b.appendChild(btn(id))); b.appendChild(el('div', 'gap')); ['areas', 'all', 'rec', 'gear'].forEach(id => b.appendChild(btn(id)));
+    const c = $('#barC'); c.innerHTML = ''; ['run', 'items', 'players', 'talk', 'gear'].forEach(id => c.appendChild(btn(id)));
+    const s = $('#sideC'); s.innerHTML = ''; ['zin', 'zout', 'all', 'areas', 'rec'].forEach(id => s.appendChild(btn(id)));
+    paint();
+  }
+  function paint() { document.querySelectorAll('.tool').forEach(b => { b.classList.toggle('on', b.dataset.tool === tool); b.classList.toggle('lit', (b.dataset.tool === 'areas' && areas)); }); }
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-tool]'); if (t) { useTool(t.dataset.tool); return; }
+    const u = e.target.closest('#which [data-ui]'); if (u) { setUI(u.dataset.ui); return; }
+    const g = e.target.closest('[data-go]'); if (g) { say(g.dataset.go + ': GO LIVE pressed (pretend). The players would be called in.'); return; }
+  });
+  function useTool(id) {
+    if (PANELS.includes(id)) { openTool(tool === id ? null : id); return; }
+    if (id === 'all') centre(CW / 2, CH / 2, Math.min(W / CW, H / CH) * 0.95);
+    else if (id === 'zin') zoomAt(W / 2, H / 2, 1.5); else if (id === 'zout') zoomAt(W / 2, H / 2, 1 / 1.5);
+    else if (id === 'rec') say('Recording would start here (pretend).');
+    else if (id === 'gear') { openTool(null); say('The full settings page would open here: the season, the schedule, the games.'); }
+    paint(); draw();
+  }
+  function openTool(id) { tool = id; B.classList.toggle('open', !!id); if (id) render(); paint(); }
+  $('#close').addEventListener('click', () => openTool(null));
+
+  /* ---------------- what each tool's panel holds (sample content) ---------------- */
+  const DAY = [['10:00', 'Tree mail', 'Sent', true], ['12:30', 'Reward challenge', 'Mana, challenge beach', false, true], ['2:00', 'Camp time', 'Free time', false], ['5:00', 'Immunity challenge', 'Mana, the oval', false], ['8:30', 'Tribal council', 'One tribe goes', false]];
+  const CATS = { Food: [['Coconut', '#7a4e32'], ['Fish', '#8ad3ee'], ['Snail', '#e8a020'], ['Cassava', '#a9774f'], ['Chicken', '#f3b48e'], ['Egg', '#fff4e0']], Comfort: [['Blanket', '#d6453d'], ['Pillow', '#e6dcf5'], ['Tarp', '#2866a8']], Gear: [['Machete', '#b9b9c4'], ['Pot', '#8a82c4'], ['Flint', '#6b6b70'], ['Fishing spear', '#7a4e32']], Advantages: [['Idol', '#f8e3a1'], ['Advantage', '#d6453d'], ['Note', '#f8e3a1']], 'Hiding places': [['Bush', '#26996f'], ['Fern', '#8cc47c'], ['Rock', '#b9a79c'], ['Log', '#7a4e32'], ['Sand mound', '#f8e3a1']] };
+  const CAST = [['MAYA', 0], ['OMAR', 0], ['LENA', 0], ['DEV', 1], ['KAI', 1], ['RUTH', 1], ['SAM', 2], ['IVY', 2], ['JOE', 2]];
+  let talkTo = 'Everyone', runView = 'do', areaSort = 'island', who = null;
+  /* AREAS (Tom, 2026-12-02): "a panel view with the areas listed so I can select and go to that area. Sorted by island and
+     type of area." The list is the set's own (SET.bounds, from set_chart.js); only the words for each type are written here. */
+  const KIND = [['camp', 'Camp'], ['tribal', 'Tribal Council'], ['arena', 'Challenge arena'], ['reward', 'Reward'], ['twist', 'Twist or exile'], ['marooning', 'Marooning'], ['landing', 'Pier or landing'], ['wild', 'Wild'], ['local', 'Village'], ['crew', 'Crew'], ['base', 'Base'], ['guard', 'Gate'], ['closed', 'Closed']];
+  const kindName = k => (KIND.find(q => q[0] === k) || [k, k])[1], kindRank = k => { const i = KIND.findIndex(q => q[0] === k); return i < 0 ? 99 : i; };
+  const cap = t => t.toLowerCase().replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  const AREAS = (function () { const seen = {}, out = []; (SET.bounds || []).forEach(b => { const i = b.name.indexOf(': '), isle = i < 0 ? 'Sandbank' : cap(b.name.slice(0, i)), name = cap(i < 0 ? b.name : b.name.slice(i + 2)), key = isle + '|' + name; seen[key] = (seen[key] || 0) + 1; out.push({ b, isle, name: name + (seen[key] > 1 ? ' ' + seen[key] : ''), kind: b.kind }); }); return out; })();
+  const ISLES = ['Tavua', 'Monuriki', 'Monu', 'Mana', 'Yanuya', 'Yadua', 'Sandbank'];
+  function goArea(a) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; a.b.line.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+    const free = B.dataset.ui === 'A' ? 0.42 : 1, s = Math.max(1.2, Math.min(10, Math.min(W * 0.7 / ((x1 - x0) / K + 4), H * free * 0.7 / ((y1 - y0) / K + 4))));
+    areaSel = a.b; centre((x0 + x1) / 2 / K, (y0 + y1) / 2 / K, s); if (B.dataset.ui === 'A') view.y -= H * 0.29; draw(); render();
+  }
+  /* THE PLAYER CARD (Tom, 2026-12-02): "a standard player card when you select a player to see their data and have an option to
+     send them something or call them". Made-up numbers. Message and Call hand over to Talk with this player already chosen:
+     the card is the person, Talk is the saying (his "fine line" between the two). */
+  const DATA = p => { const n = p[0].charCodeAt(0) + p[0].charCodeAt(1) * 3, extra = n % 5 === 0 ? 22 : 0, belly = extra ? 100 : 20 + n % 70; return { belly, extra, online: n % 3 !== 0, at: ['at camp', 'on the beach', 'in the bush', 'fishing off the point'][n % 4], pack: [['Coconut', 1 + n % 4], ['Fish', n % 3], ['Bamboo', n % 5]].filter(q => q[1]), secret: n % 4 === 1 ? 'Hidden immunity idol' : n % 4 === 2 ? 'Extra vote' : '', votes: n % 3 }; };
+ const fn = { who: 'Everyone', where: 'Tribal Council', how: 'cine' };
+  const WHO = ['Everyone', 'NIU', 'VONU', 'SAQA', 'One player\u2026'];
+  /* the places are real areas of the set (their bounds are in set_chart.js); the last two are not areas */
+  const WHERE = [['Tribal Council', 'TRIBAL COUNCIL'], ['Challenge beach', 'CHALLENGE BEACH'], ['The oval', 'THE OVAL'], ['Challenge field', 'CHALLENGE FIELD'], ['The sandbank', 'SANDBANK'], ['Their own camp', null], ['A spot I tap', null]];
+  function fire() {
+    const w = WHERE.find(q => q[0] === fn.where), b = w && w[1] && (SET.bounds || []).find(q => q.name.indexOf(w[1]) >= 0), how = fn.how === 'cine' ? 'cinematic' : 'snap';
+    if (fn.where === 'A spot I tap') { armed = ['Meeting spot for ' + fn.who, '#d6453d']; openTool(null); say('Tap the map: ' + fn.who + ' will be brought there (' + how + ').'); return; }
+    if (b && b.line && b.line.length) { let x = 0, y = 0; b.line.forEach(q => { x += q[0]; y += q[1]; }); x /= b.line.length; y /= b.line.length; areas = true; centre(x / K, y / K, 5); view.y -= H * 0.2; draw(); paint(); }
+    say(fn.who + ' \u2192 ' + fn.where + ', ' + how + ' (pretend).');
+  }
+  function timeline(box) {
+      const T = t => { const p = t.split(':'); let h = +p[0]; if (h < 10) h += 12; return h * 60 + +p[1]; }, t0 = 600, t1 = 1320, now = 730, at = m => ((m - t0) / (t1 - t0) * 100).toFixed(1) + '%';
+      const bar = el('div', 'daybar'); bar.appendChild(el('div', 'track', '<i style="width:' + at(now) + '"></i>'));
+      DAY.forEach(d => { const k = el('span', 'tick' + (d[3] ? ' done' : d[4] ? ' next' : '')); k.style.left = at(T(d[0])); bar.appendChild(k); });
+      const nd = el('span', 'needle'); nd.style.left = at(now); bar.appendChild(nd); box.appendChild(bar);
+      box.appendChild(el('div', 'ends', '<span>10 am</span><span>Day 2</span><span>10 pm</span>'));
+      const line = el('div', 'line');
+      DAY.forEach(d => {
+        if (d[4]) {
+          line.appendChild(el('div', 'nowline', '12:10 pm'));
+          const s = el('div', 'stop next'); s.appendChild(el('div', 'up', 'UP NEXT \u00b7 in 20 min')); s.appendChild(el('div', 'big', d[1])); s.appendChild(el('div', 'where', d[0] + ' pm \u00b7 ' + d[2]));
+          const g = el('button', 'go', 'GO LIVE'); g.type = 'button'; g.dataset.go = d[1]; s.appendChild(g); line.appendChild(s); return;
+        }
+        const s = el('div', 'stop' + (d[3] ? ' done' : '')); s.appendChild(el('div', 'w', '<b>' + d[1] + '</b><small>' + d[0] + '</small>'));
+        if (!d[3]) { const g = el('button', 'mini', 'Go live'); g.type = 'button'; g.dataset.go = d[1]; s.appendChild(g); } else s.appendChild(el('small', '', 'done'));
+        line.appendChild(s);
+      });
+      box.appendChild(line);
+  }
+  function render() {
+    const C = B.dataset.ui === 'C', box = $('#body'); box.innerHTML = ''; $('#ptitle').textContent = tool ? TOOLS[tool][0] : '';
+    if (tool === 'run') {
+      if (C) { const s = el('div', 'strip'); DAY.forEach(d => { const c = el('div', 'ev' + (d[4] ? ' now' : '')); c.appendChild(el('div', 't', '<b>' + d[1] + '</b>')); c.appendChild(el('div', 's', d[0] + ' &middot; ' + d[2])); const g = el('button', 'go small' + (d[3] ? ' done' : ''), d[3] ? 'Done' : 'GO LIVE'); g.type = 'button'; if (!d[3]) g.dataset.go = d[1]; c.appendChild(g); s.appendChild(c); }); box.appendChild(s); return; }
+      /* RUN IS FUNCTIONS (Tom, 2026-12-02): "the run area [should] be more like functions. Host could do anything ...
+         fire off any function to bring anyone anywhere ... Timeline just shows the order", with firing from there too.
+         Two ways to move people: cinematic (the smooth show way) or snap (everyone is just there: for testing, or to save time). */
+      const seg = el('div', 'seg2'); [['do', 'Do'], ['time', 'Timeline']].forEach(q => { const b = el('button', runView === q[0] ? 'on' : '', q[1]); b.type = 'button'; b.addEventListener('click', () => { runView = q[0]; render(); }); seg.appendChild(b); }); box.appendChild(seg);
+      if (runView === 'time') { timeline(box); return; }
+      const pick = (label, list, get, set) => { box.appendChild(el('h3', '', label)); const c = el('div', 'chips wrap'); list.forEach(k => { const b = el('button', get() === k ? 'on' : '', k); b.type = 'button'; b.addEventListener('click', () => { set(k); render(); }); c.appendChild(b); }); box.appendChild(c); };
+      pick('Bring who', WHO, () => fn.who, v => { fn.who = v; });
+      pick('To where', WHERE.map(w => w[0]), () => fn.where, v => { fn.where = v; });
+      box.appendChild(el('h3', '', 'How'));
+      const how = el('div', 'how'); [['cine', '\uD83C\uDFA5 Cinematic', 'Boat, walk to marks, smooth'], ['snap', '\u26A1 Snap', 'Everyone is just there']].forEach(q => { const b = el('button', fn.how === q[0] ? 'on' : '', '<b>' + q[1] + '</b><small>' + q[2] + '</small>'); b.type = 'button'; b.addEventListener('click', () => { fn.how = q[0]; render(); }); how.appendChild(b); }); box.appendChild(how);
+      const go = el('button', 'go fire', 'BRING ' + fn.who.toUpperCase() + ' \u2192 ' + fn.where.toUpperCase()); go.type = 'button'; go.addEventListener('click', fire); box.appendChild(go);
+      box.appendChild(el('h3', '', 'More functions'));
+      const more = el('div', 'fgrid'); [['\uD83D\uDD12', 'Hold in place'], ['\uD83D\uDD13', 'Release'], ['\uD83C\uDFD5\uFE0F', 'Back to camp'], ['\uD83D\uDD25', 'Start Tribal Council'], ['\uD83C\uDFC1', 'Start a challenge'], ['\uD83C\uDF9E\uFE0F', 'Play a cut scene'], ['\u23FA\uFE0F', 'Record']].forEach(q => { const b = el('button', '', '<span>' + q[0] + '</span>' + q[1]); b.type = 'button'; b.dataset.go = q[1]; more.appendChild(b); }); box.appendChild(more);
+    } else if (tool === 'items') {
+      if (giveTo) { const g = el('div', 'giving', 'Sending to <b>' + giveTo + '</b>: pick an item. <button type="button">Cancel</button>'); g.querySelector('button').addEventListener('click', () => { giveTo = null; render(); }); box.appendChild(g); }
+      const chips = el('div', 'chips'); Object.keys(CATS).forEach(k => { const b = el('button', k === cat ? 'on' : '', k); b.type = 'button'; b.addEventListener('click', () => { cat = k; render(); }); chips.appendChild(b); }); box.appendChild(chips);
+      const g = el('div', C ? 'strip' : 'grid'); CATS[cat].forEach(q => { const b = el('button', 'item' + (armed && armed[0] === q[0] ? ' on' : ''), '<i style="background:' + q[1] + '"></i>' + q[0]); b.type = 'button'; if (C) b.style.width = '76px'; b.addEventListener('click', () => { if (giveTo) { say(q[0] + ' sent to ' + giveTo + ' (pretend).'); giveTo = null; render(); return; } armed = q; say('Now tap the map to place the ' + q[0].toLowerCase() + '.'); if (B.dataset.ui === 'A' || B.dataset.ui === 'B') openTool(null); else render(); }); g.appendChild(b); }); box.appendChild(g);
+    } else if (tool === 'areas') {
+      const top = el('div', 'arow'); const seg = el('div', 'seg2'); seg.style.flex = '1'; [['island', 'By island'], ['type', 'By type']].forEach(q => { const b = el('button', areaSort === q[0] ? 'on' : '', q[1]); b.type = 'button'; b.addEventListener('click', () => { areaSort = q[0]; render(); }); seg.appendChild(b); }); top.appendChild(seg);
+      const sw = el('button', 'sw' + (areas ? ' on' : ''), 'All bounds'); sw.type = 'button'; sw.addEventListener('click', () => { areas = !areas; draw(); render(); }); top.appendChild(sw); box.appendChild(top);
+      const groups = areaSort === 'island' ? ISLES.map(i => [i, AREAS.filter(a => a.isle === i).sort((a, b) => kindRank(a.kind) - kindRank(b.kind))]) : KIND.map(k => [k[1], AREAS.filter(a => a.kind === k[0]).sort((a, b) => ISLES.indexOf(a.isle) - ISLES.indexOf(b.isle))]);
+      if (C) { const s = el('div', 'strip'); AREAS.slice().sort((a, b) => kindRank(a.kind) - kindRank(b.kind)).forEach(a => { const b = el('button', 'who', a.name + ' <small style="color:#6b6b70;font-weight:500">' + a.isle + '</small>'); b.type = 'button'; b.addEventListener('click', () => goArea(a)); s.appendChild(b); }); box.appendChild(s); return; }
+      groups.forEach(g => { if (!g[1].length) return; box.appendChild(el('h3', '', g[0] + ' <small>(' + g[1].length + ')</small>')); const card = el('div', 'card');
+        g[1].forEach(a => { const r = el('button', 'row' + (areaSel === a.b ? ' sel' : '')); r.type = 'button'; r.style.width = '100%'; r.style.textAlign = 'left'; r.appendChild(el('div', 'grow t', a.name)); r.appendChild(el('span', 'tag', areaSort === 'island' ? kindName(a.kind) : a.isle)); r.appendChild(el('span', 's', 'Go &rsaquo;')); r.addEventListener('click', () => goArea(a)); card.appendChild(r); });
+        box.appendChild(card); });
+    } else if (tool === 'players' && who && !C) {
+      const p = who, t = TRIBES[p[1]], d = DATA(p);
+      const back = el('button', 'backlink', '&lsaquo; Players'); back.type = 'button'; back.addEventListener('click', () => { who = null; render(); }); box.appendChild(back);
+      const head = el('div', 'pc'); head.appendChild(Object.assign(el('span', 'face'), { style: 'background:' + t[1], textContent: p[0][0] }));
+      head.appendChild(el('div', 'grow', '<div class="nm">' + p[0] + '</div><div class="s">' + t[0] + ' tribe &middot; ' + (d.online ? '<b style="color:#1f8a4c">in the game now</b>' : 'away, last seen 2 h ago') + '</div><div class="s">' + cap(d.at) + '</div>')); box.appendChild(head);
+      box.appendChild(el('h3', '', 'Belly')); box.appendChild(el('div', 'belly', '<i class="lo"></i><i class="hi"></i><b style="width:' + Math.min(100, d.belly) + '%"></b>' + (d.extra ? '<u style="width:' + d.extra + '%"></u>' : '')));
+      box.appendChild(el('div', 'ends', '<span>empty</span><span>low | high</span><span>' + (d.extra ? 'full + special food' : 'full') + '</span>'));
+      box.appendChild(el('h3', '', 'Carrying')); const pk = el('div', 'chips wrap'); d.pack.forEach(q => pk.appendChild(el('button', '', q[0] + ' &times;' + q[1]))); if (d.secret) pk.appendChild(el('button', 'on', d.secret)); if (!d.pack.length && !d.secret) pk.appendChild(el('button', '', 'Nothing')); box.appendChild(pk);
+      box.appendChild(el('h3', '', 'Do'));
+      const acts = el('div', 'fgrid'); [['&#128205;', 'Follow on the map', () => { follow(p); }], ['&#127916;', 'Bring somewhere', () => { fn.who = p[0]; WHO.indexOf(p[0]) < 0 && WHO.splice(WHO.length - 1, 0, p[0]); runView = 'do'; openTool('run'); }], ['&#127873;', 'Send something', () => { giveTo = p[0]; openTool('items'); }], ['&#128172;', 'Message', () => { talkTo = p[0]; openTool('talk'); }], ['&#128222;', 'Call', () => say('Calling ' + p[0] + ' (pretend).')], ['&#127908;', 'Confessional', () => say('Confessional with ' + p[0] + ' (pretend).')]].forEach(q => { const b = el('button', '', '<span>' + q[0] + '</span>' + q[1]); b.type = 'button'; b.addEventListener('click', q[2]); acts.appendChild(b); }); box.appendChild(acts);
+    } else if (tool === 'players') {
+      if (C) { const s = el('div', 'strip'); CAST.forEach(p => { const b = el('button', 'who', '<span class="dot" style="background:' + TRIBES[p[1]][1] + '"></span>' + p[0]); b.type = 'button'; b.addEventListener('click', () => follow(p)); s.appendChild(b); }); box.appendChild(s); return; }
+      TRIBES.forEach((t, k) => { box.appendChild(el('h3', '', t[0])); const card = el('div', 'card'); CAST.filter(p => p[1] === k).forEach(p => { const r = el('button', 'row'); r.type = 'button'; r.style.width = '100%'; r.style.textAlign = 'left'; r.appendChild(Object.assign(el('span', 'dot'), { style: 'background:' + t[1] })); r.appendChild(el('div', 'grow t', p[0])); r.appendChild(el('span', 's', 'Card &rsaquo;')); r.addEventListener('click', () => { who = p; render(); }); card.appendChild(r); }); box.appendChild(card); });
+    } else if (tool === 'talk') {
+      /* everything the host SAYS lives here: a spoken line, tree mail (Tom, 2026-12-02: "tree mail probably should be under the talk area"), calls */
+      const to = el('div', 'chips'); ['Everyone', 'NIU', 'VONU', 'SAQA'].concat(['Everyone', 'NIU', 'VONU', 'SAQA'].indexOf(talkTo) < 0 ? [talkTo] : [], ['One player...']).forEach(k => { const b = el('button', talkTo === k ? 'on' : '', k); b.type = 'button'; b.addEventListener('click', () => { talkTo = k; render(); }); to.appendChild(b); }); box.appendChild(to);
+      const field = (label, hint, word, what) => { box.appendChild(el('h3', '', label)); const f = el('div', 'say'); const i = el('input'); i.type = 'text'; i.placeholder = hint; i.maxLength = 80; f.appendChild(i); const g = el('button', 'go', word); g.type = 'button'; g.dataset.go = what + ' to ' + talkTo; f.appendChild(g); box.appendChild(f); };
+      field('&#128227; Say it now', 'The host speaks...', 'Say', 'Host line');
+      field('&#128236; Tree mail', 'Write the tree mail...', 'Send', 'Tree mail');
+      if (!C) { box.appendChild(el('h3', '', 'Calls')); const h = el('div', 'hand'); [['&#128222;', 'Group call'], ['&#127908;', 'Confessional']].forEach(n => { const g = el('button', '', n[0] + ' ' + n[1]); g.type = 'button'; g.dataset.go = n[1]; h.appendChild(g); }); box.appendChild(h); }
+    }
+  }
+  function follow(p) { const t = TRIBES[p[1]]; centre(t[3] / K, t[4] / K, 6); draw(); say('Following ' + p[0] + ' (pretend).'); if (B.dataset.ui !== 'C') openTool(null); }
+  let toastT = 0; function say(msg) { const t = $('#toast'); t.textContent = msg; t.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; }, 2600); }
+
+  function setUI(u) { openTool(null); armed = null; who = null; giveTo = null; B.dataset.ui = u; document.querySelectorAll('#which button').forEach(b => b.classList.toggle('on', b.dataset.ui === u)); try { history.replaceState(null, '', '?ui=' + u); } catch (e) { /* fine */ } requestAnimationFrame(() => { size(); }); }
+  build();
+  const want = (/[?&]ui=([ABC])/.exec(location.search) || [])[1] || 'A';
+  B.dataset.ui = want; document.querySelectorAll('#which button').forEach(b => b.classList.toggle('on', b.dataset.ui === want));
+  size(); centre(4350 / K, 2700 / K, Math.min(W / 190, H / 210)); draw();
+  addEventListener('resize', size);
+  window.UILAB = { view, setUI, openTool };
+})();
+</script>
+</body>
+</html>

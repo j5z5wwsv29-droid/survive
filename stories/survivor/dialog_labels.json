@@ -1,0 +1,248 @@
+{
+ "chapters": [
+  "CHAPTER 1"
+ ],
+ "scenes": {
+  "data.js:reveal|": {
+   "name": "STUCK ITEM",
+   "event": "CLEAR GROUND",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:collect|f.packAt": {
+   "name": "IDOL",
+   "event": "NO BACKPACK",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:collect|l.item === 'idol'": {
+   "name": "IDOL",
+   "event": "FOUND",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:collect|l.item === 'note'": {
+   "name": "NOTE",
+   "event": "FOUND",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:collect|l.item === 'advantage' && g.name": {
+   "name": "ADVANTAGE",
+   "event": "FOUND",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:setDown|": {
+   "name": "SET DOWN",
+   "event": "NO ROOM",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:file:data|": {
+   "name": "CAMP ITEMS",
+   "event": "BACKPACK, MAT",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:P|": {
+   "name": "COCONUT PALM",
+   "chapter": 0
+  },
+  "data.js:f|": {
+   "name": "FIRE",
+   "chapter": 0
+  },
+  "data.js:F|": {
+   "name": "TRIBE FLAG",
+   "chapter": 0
+  },
+  "data.js:t|": {
+   "name": "DAKUA TREE",
+   "chapter": 0
+  },
+  "data.js:D|": {
+   "name": "MANGROVE",
+   "chapter": 0
+  },
+  "data.js:V|": {
+   "name": "SCREW PINE",
+   "chapter": 0
+  },
+  "data.js:A|": {
+   "name": "TREE FERN",
+   "chapter": 0
+  },
+  "data.js:w|": {
+   "name": "SEA",
+   "chapter": 0
+  },
+  "data.js:L|": {
+   "name": "LAGOON",
+   "chapter": 0
+  },
+  "data.js:R|": {
+   "name": "REEF",
+   "chapter": 0
+  },
+  "story_hooks.js:file:story_hooks|": {
+   "name": "OPENING",
+   "event": "DAY 1",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:H|": {
+   "name": "VILLAGE HOUSE",
+   "event": "LOOK",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:eat|": {
+   "name": "EATING",
+   "event": "NOTHING, OR TOO FULL",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:rackUse|": {
+   "name": "SMART ITEM RACK",
+   "event": "EMPTY, OR SOMEONE HAS IT",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:m|": {
+   "name": "SUGAR CANE",
+   "chapter": 0
+  },
+  "data.js:r|": {
+   "name": "ROCK",
+   "event": "TURN IT OVER, GRUB",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:fireUse|pickd === 'LOOK'": {
+   "name": "FIRE PIT",
+   "event": "LOOK",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:fireUse|pickd === 'ADD FIREWOOD'": {
+   "name": "FIRE PIT",
+   "event": "NO ROOM FOR WOOD",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:fireUse|pickd === 'LIGHT IT'": {
+   "name": "FIRE PIT",
+   "event": "NO FLINT",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:fireUse|pickd === 'TAKE FOOD OUT'": {
+   "name": "FIRE PIT",
+   "event": "NO BACKPACK",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:fireUse|pickd === 'START COOKING'": {
+   "name": "FIRE PIT",
+   "event": "COLD FIRE",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:fireUse|": {
+   "name": "FIRE PIT",
+   "event": "STOP COOKING",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:fireUse|pickd === 'EMPTY THE POT'": {
+   "name": "FIRE PIT",
+   "event": "EMPTY, NO BACKPACK",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:Px|": {
+   "name": "DEAD PALM",
+   "event": "LOOK",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:fish|": {
+   "name": "SPEARFISHING",
+   "event": "NO BACKPACK",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:handDo|": {
+   "name": "IN YOUR HANDS",
+   "event": "CAN'T EAT IT YET, OR TOO FULL",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:tribalFire|": {
+   "name": "TRIBAL FIRE",
+   "event": "DIP TORCH",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:tribalSit|": {
+   "name": "TRIBAL STUMP",
+   "event": "TORCH IN, SIT",
+   "chapter": 0,
+   "sprites": [
+    "you"
+   ]
+  },
+  "data.js:TRIBAL_USE|": {
+   "name": "TRIBAL SET",
+   "event": "LOOK",
+   "chapter": 0
+  }
+ }
+}

@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1c1c1e">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- ON THE HOME SCREEN (Tom, 2026-12-04: "put it on my iPhone and play it fully from my phone without any internet"): Share, then
+     Add to Home Screen, gives SURVIVE its own icon; opened from it, the page fills the screen with no browser bars. -->
+<link rel="manifest" href="survivor.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SURVIVE">
+<link rel="apple-touch-icon" id="touchicon" href="icon.svg">
+<title>SURVIVE: player and host view (mock-up)</title>
+<!-- Survivor: Test Island, the game and the host and production crew's view, on ONE page. A MOCK-UP: it shows how
+     running the island could look and feel. The game plays on the left (it is survivor.html, in a frame). The
+     crew's side is a plain phone-app page on purpose (not 8-bit), with the real 8-bit map inside it: it takes
+     the island's maps and pictures from the game in the frame, so it always shows the island as the game draws
+     it. All the logic is in stories/survivor/crew.js. What is real and what is pretend is listed in
+     stories/survivor/DESIGN.md. -->
+<style>
+  :root { --bg: #f2f2f7; --card: #fff; --ink: #1c1c1e; --soft: #6b6b70; --line: #d9d9de; --blue: #0a66d8; --blue-soft: #e4effc; --green: #1f8a4c; --red: #c9302c; --amber: #a86400; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  /* nothing on this page highlights on a long press, and only the map zooms (Tom, 2026-12-02) */
+  html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-x pan-y; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
+  * { -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display: flex; flex-direction: column; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); flex: none; }
+  header a.back { color: var(--blue); text-decoration: none; white-space: nowrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header h1 small { font-weight: 400; color: var(--soft); font-size: 13px; margin-left: 6px; }
+  .pill { font-size: 12px; padding: 4px 9px; border-radius: 999px; background: #ececf0; color: var(--soft); white-space: nowrap; }
+  .pill::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #a0a0a6; margin-right: 6px; vertical-align: 0; }
+  .pill.on { background: #e3f4ea; color: var(--green); } .pill.on::before { background: var(--green); }
+  #show { margin: 0; width: 210px; flex: none; }
+  main { flex: 1; min-height: 0; display: flex; position: relative; }
+  /* the game: the player's side. It keeps running when it is out of sight, so the crew map stays live. */
+  #gamewrap { width: clamp(330px, 31vw, 470px); flex: none; display: flex; flex-direction: column; background: #231f45; border-right: 1px solid #000; }
+  #gamewrap iframe { flex: 1; min-height: 0; width: 100%; border: 0; display: block; background: #231f45; }
+  .side { font-size: 12px; font-weight: 600; letter-spacing: .02em; padding: 5px 10px; flex: none; }
+  #gamewrap .side { background: #17142f; color: #c9c4ea; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  #go { font-weight: 400; display: flex; align-items: center; gap: 6px; }
+  #go button { border: 1px solid #5b55a0; background: #2f2a5e; color: #fff; border-radius: 8px; min-height: 28px; padding: 0 10px; font-size: 12px; }
+  #rooms button.on { background: var(--blue); color: #fff; }
+  /* the small buttons on the map: an emoji and one small word, like the tools along the bottom */
+  .float button.mini { background: rgba(28, 28, 30, .86); color: #e6e6ea; border-radius: 10px; min-height: 44px; min-width: 46px; padding: 3px 5px; font-size: 9.5px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+  .float button.mini i { font-style: normal; font-size: 18px; line-height: 1.1; height: 21px; pointer-events: none; }
+  .float button.mini.on { background: var(--blue); color: #fff; }
+  .float button.mini.wide { flex-direction: row; gap: 5px; font-size: 12px; padding: 0 9px; min-height: 36px; align-self: center; }
+  #roambox { top: 80px; right: 10px; flex-direction: column; gap: 5px; z-index: 2; }
+  #mapwrap.short #roambox { flex-direction: row-reverse; }
+  #hostgame { position: fixed; left: 0; top: 0; width: 240px; height: 320px; border: 0; opacity: 0; pointer-events: none; z-index: -1; }   /* the host's own copy of the game: running, never looked at */
+  /* the Player side is the host himself (Tom, 2026-12-03): his own body's game takes the game's place */
+  #gamewrap { position: relative; }
+  main.hostseat:not([data-show=crew]) #game { visibility: hidden; }
+  main.hostseat.bodyready:not([data-show=crew]) #hostgame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 1; pointer-events: auto; z-index: 3; }
+  main.hostseat:not(.bodyready):not([data-show=crew]) #gamewrap::after { content: 'Stepping onto the island\2026'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #e6e6ea; font: 600 15px -apple-system, system-ui, sans-serif; background: #231f45; z-index: 3; }
+  #hostcon { position: absolute; left: 10px; bottom: 14px; z-index: 6; background: #1c1c1e; border-radius: 12px; padding: 6px; box-shadow: 0 3px 12px rgba(0, 0, 0, .45); display: flex; flex-direction: column; gap: 6px; }
+  #hostcon[hidden] { display: none; }
+  #hostscreen { width: 240px; height: 216px; image-rendering: pixelated; border-radius: 6px; display: block; }
+  #hostcon .keys { display: flex; gap: 6px; } #hostcon .keys button { flex: 1; border: 0; border-radius: 8px; min-height: 36px; background: #3a3a3f; color: #fff; font-size: 14px; font-weight: 700; } #hostcon .keys button[data-k=a] { background: var(--blue); flex: 1.6; }
+  /* the zoom control matches the other map buttons: small and dark (Tom, 2026-12-02) */
+  #zoom { border-radius: 10px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+  #zoom button { background: rgba(28, 28, 30, .86); color: #e6e6ea; width: 40px; height: 38px; font-size: 20px; border-bottom: 1px solid rgba(255, 255, 255, .14); }
+  #zoom button:last-child { font-size: 11px; font-weight: 600; }
+  main[data-show=game] #gamewrap { width: auto; flex: 1; border-right: 0; }
+  main[data-show=game] #mapwrap, main[data-show=game] #panel { display: none; }
+  main[data-show=crew] #gamewrap { position: absolute; left: -200vw; top: 0; height: 100%; }
+  #mapwrap { position: relative; flex: 1; min-width: 0; min-height: 0; background: #1d5c57; overflow: hidden; }
+  #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #map.drag { cursor: grabbing; } #map.aim { cursor: crosshair; }
+  .float { position: absolute; display: flex; gap: 6px; }
+  .float button, .chip { border: 0; background: var(--card); border-radius: 10px; min-height: 36px; padding: 0 12px; box-shadow: 0 1px 4px rgba(0, 0, 0, .28); font-size: 14px; }
+  #rooms { top: 72px; left: 10px; right: 10px; flex-wrap: wrap; }   /* All, Bounds, Labels, then Roam, Reframe, Out (Tom, 2026-12-07) */
+  /* the search line (Tom, 2026-12-03): thin and collapsed at the top of the map; tapped, a dropdown to find a place */
+  #search { top: 36px; left: 10px; right: auto; width: 130px; flex-direction: column; gap: 0; z-index: 4; }   /* shorter (Tom, 2026-12-07: "shorten the search bar"); half again (2026-12-14: "Search bar could be like half the size and the mic controls could be next to it"); the glass stays */
+  #search .sbar { display: flex; align-items: center; gap: 6px; height: 28px; min-height: 28px; border-radius: 14px; padding: 0 10px; background: rgba(28, 28, 30, .86); color: #c7c7cc; font-size: 13px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); width: 100%; text-align: left; }
+  #search .sbar .sic { font-size: 12px; opacity: .9; }
+  #search .sbar input { flex: 1; min-width: 0; border: 0; background: none; color: #fff; font-size: 16px; outline: none; padding: 0; height: 26px; }
+  #search .sbar .grow { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #search .sbar .sx { border: 0; background: none; box-shadow: none; color: #c7c7cc; min-height: 26px; padding: 0 2px 0 8px; font-size: 15px; }
+  #search .sdrop { margin-top: 5px; background: var(--card); border-radius: 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); max-height: 34vh; overflow: auto; padding: 6px 0 2px; width: min(calc(100vw - 20px), 280px); }   /* small (Tom: "a much smaller card") */
+  #search .srow { display: flex; gap: 5px; overflow-x: auto; padding: 0 6px 6px; scrollbar-width: none; }
+  #search .srow::-webkit-scrollbar { display: none; }
+  #search .srow button { flex: none; min-height: 26px; padding: 0 9px; border-radius: 13px; font-size: 12px; box-shadow: none; background: #eceef2; color: #1c1c1e; white-space: nowrap; }
+  #search .srow button.on { background: var(--blue); color: #fff; }
+  #search .sres { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; box-shadow: none; border-radius: 0; min-height: 32px; padding: 0 10px; font-size: 13px; text-align: left; color: #1c1c1e; }
+  #search .sres small { color: #8e8e93; margin-left: auto; font-size: 11px; }
+  #search .snone { padding: 10px 12px; color: #8e8e93; font-size: 13px; border-top: 1px solid var(--line); }
+  #zoom { right: 10px; bottom: 14px; flex-direction: column; gap: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0, 0, 0, .28); }
+  #zoom button { box-shadow: none; border-radius: 0; width: 44px; height: 44px; padding: 0; font-size: 22px; border-bottom: 1px solid var(--line); }
+  #zoom button:last-child { border-bottom: 0; font-size: 13px; }
+  /* only All now (Tom, 2026-12-03: "remove the plus and minus button because I never use those, but I do press the all button"); Bounds is a small word */
+  #zoom button { height: 34px; }
+  .float button.mini.wordb { min-height: 26px; min-width: 0; padding: 0 9px; font-size: 11px; }
+  #layers { left: 10px; bottom: 14px; flex-wrap: wrap; max-width: calc(100% - 70px); }
+  #layers label { display: flex; align-items: center; gap: 6px; background: var(--card); border-radius: 10px; min-height: 36px; padding: 0 10px; box-shadow: 0 1px 4px rgba(0, 0, 0, .28); font-size: 13px; cursor: pointer; }
+  #layers input { accent-color: var(--blue); width: 16px; height: 16px; margin: 0; }
+  #armed { top: 82px; left: 50%; transform: translateX(-50%); background: var(--blue); color: #fff; border-radius: 12px; padding: 8px 8px 8px 14px; align-items: center; gap: 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); max-width: calc(100% - 20px); font-size: 14px; }
+  #armed button { background: rgba(255, 255, 255, .22); color: #fff; box-shadow: none; min-height: 32px; }
+  #toast { left: 50%; top: 82px; transform: translateX(-50%); background: rgba(28, 28, 30, .92); color: #fff; border-radius: 10px; padding: 8px 14px; font-size: 14px; max-width: calc(100% - 20px); pointer-events: none; text-align: center; }
+  #wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; padding: 24px; text-align: center; }
+  [hidden] { display: none !important; }
+
+  #panel { width: 340px; flex: none; background: var(--bg); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .tabs { display: flex; margin: 10px 12px 0; background: #e3e3e8; border-radius: 9px; padding: 2px; flex: none; }
+  #mapwrap .side { position: absolute; top: 0; left: 0; right: 0; background: rgba(255, 255, 255, .92); color: var(--soft); z-index: 1; }
+  .tabs button { flex: 1; border: 0; background: none; border-radius: 7px; min-height: 32px; font-size: 14px; }
+  .tabs button.on { background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .15); font-weight: 600; }
+  .tab { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; padding: 12px; -webkit-overflow-scrolling: touch; }   /* up and down only: a panel never slides sideways (Tom, 2026-12-02) */
+  h2 { font-size: 13px; font-weight: 600; color: var(--soft); margin: 14px 4px 6px; text-transform: none; }
+  h2:first-child { margin-top: 0; }
+  .card { background: var(--card); border-radius: 12px; padding: 12px; }
+  .hint { color: var(--soft); font-size: 13px; margin: 6px 4px 0; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .pick { border: 2px solid transparent; background: var(--card); border-radius: 12px; padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; }
+  .pick canvas { width: 48px; height: 48px; image-rendering: pixelated; border-radius: 6px; }
+  .pick.on { border-color: var(--blue); background: var(--blue-soft); }
+  /* the host's catalogue: pictures first, big enough for a thumb, a little like a crafting grid */
+  .catalog { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+  .cat { border: 2px solid #d9d2c0; background: #f6f1e4; border-radius: 10px; padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: #3a342a; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .08); }
+  .cat canvas, .cat img, .cat svg, .cat .ico { width: 56px; height: 56px; image-rendering: pixelated; border-radius: 6px; }
+  .cat.on { border-color: var(--blue); background: var(--blue-soft); box-shadow: 0 0 0 2px var(--blue-soft); }
+  .cat:active { transform: translateY(1px); box-shadow: none; }
+  /* the menu (season, schedule, games) is a page of its own, over the map */
+  @media (max-width: 760px) {      /* on a phone; on a wide screen the panel already stands beside the map */
+    body.menu #panel { position: absolute; inset: 0; width: auto !important; height: auto !important; margin: 0; border-radius: 0; z-index: 9; }   /* over the map only: the Player or Host switch above and the tools below stay where they are (Tom, 2026-12-02) */
+    body.menu #grip { display: none !important; }
+  }
+  #gear { font-weight: 700; white-space: nowrap; order: -1; }   /* in the menu page: the way back, first in the row */
+  /* the menu has its own small button on the map (Tom, 2026-12-02): the sheet below is only ever Live, Items, Players */
+  #menubtn { position: absolute; top: 36px; right: 10px; width: 44px; height: 36px; border: 0; background: var(--card); border-radius: 10px; box-shadow: 0 1px 4px rgba(0, 0, 0, .28); font-size: 20px; line-height: 1; padding: 0; z-index: 2; }
+  body.menu #menubtn, #menubtn[hidden] { display: none; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { border: 1px solid var(--line); background: var(--card); border-radius: 9px; min-height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .seg button canvas { width: 16px; height: 16px; image-rendering: pixelated; }
+  .seg button.on { border-color: var(--blue); background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row + .row { margin-top: 10px; }
+  .grow { flex: 1; min-width: 0; }
+  .step { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--card); }
+  .step button { border: 0; background: none; width: 38px; height: 34px; font-size: 18px; }
+  .step b { min-width: 26px; text-align: center; }
+  input[type=text] { width: 100%; border: 1px solid var(--line); border-radius: 9px; min-height: 38px; padding: 0 10px; background: var(--card); }
+  .btn { border: 0; border-radius: 10px; min-height: 40px; padding: 0 14px; background: var(--blue); color: #fff; font-weight: 600; }
+  /* LOOKS MATCH WHAT IT DOES (Tom, 2026-12-04: Tally "is a button, but it's like gray, even though I can press it"; "Everyone has
+     voted ... it's not a button, but it looks like a button"). Grey only ever means it cannot be pressed. A second-rank button
+     is white with a blue edge, a button that cannot be pressed is grey, and a status (.fstat) is plain words. */
+  .btn.quiet { background: #fff; color: var(--blue); font-weight: 600; box-shadow: inset 0 0 0 1.5px var(--blue); }
+  .btn:disabled, .btn.quiet:disabled { background: #e9e9ee; color: #9a9aa3; box-shadow: none; }
+  .fstat { margin: 2px 2px; font-size: 12.5px; line-height: 1.3; color: var(--ink); } .fstat.result { font-size: 14px; background: #fff1d6; border-radius: 6px; padding: 5px 7px; }
+  .list.votes .vrow { cursor: pointer; align-items: center; } .list.votes .vrow canvas { width: 68px; height: 36px; flex: none; image-rendering: pixelated; } body:not(.menu) #panel .list.votes .vrow { padding: 2px 4px; gap: 5px; min-height: 40px; } .list.votes .vrow .tag:empty { display: none; } .list.votes .vrow .tag { white-space: normal; }
+  .list.votes .vrow.next { background: #eaf2ff; box-shadow: inset 3px 0 0 var(--blue); } .list.votes .vrow.read { opacity: .75; cursor: default; }
+  .list.votes .vrow.boot { box-shadow: inset 3px 0 0 #d9342b; } .list.votes .vrow.boot.next { box-shadow: inset 3px 0 0 #d9342b; background: #fdeceb; } .list.votes .vrow.past { opacity: .45; cursor: default; }
+  .tag.bootag { background: #d9342b; color: #fff; font-weight: 700; white-space: normal; }
+  .btn.warn { background: #fbe9e8; color: var(--red); font-weight: 500; }
+  .btn.small { min-height: 32px; padding: 0 10px; font-size: 13px; }
+  .list { background: var(--card); border-radius: 12px; overflow: hidden; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); width: 100%; border-left: 0; border-right: 0; border-top: 0; background: none; text-align: left; }
+  .item:last-child { border-bottom: 0; }
+  .item.sel { background: var(--blue-soft); }
+  .aic { font-size: 22px; width: 30px; text-align: center; flex: none; line-height: 1; }
+  .isle { display: inline-block; color: #fff; font-weight: 700; font-size: 13px; border-radius: 8px; padding: 3px 9px; white-space: nowrap; } .isle.sm { font-size: 11px; padding: 2px 7px; }
+  .isles { display: flex; gap: 5px; overflow-x: auto; padding: 6px 0 0; -webkit-overflow-scrolling: touch; scrollbar-width: none; } .isles::-webkit-scrollbar { display: none; }
+  .isles button { flex: none; min-height: 28px; border-radius: 14px; white-space: nowrap; border: 2px solid var(--c); background: #fff; color: var(--c); font: inherit; font-weight: 600; font-size: 12px; padding: 0 9px; border-width: 1.5px; }
+  .arow { padding: 6px 10px; gap: 8px; min-height: 40px; } .arow .t { font-size: 14px; } .arow .aic { font-size: 17px; width: 22px; } .arow .ak { color: var(--soft); font-size: 11px; white-space: nowrap; } .arow .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+  h2.ah { margin: 8px 0 4px; } .quick .arow { min-height: 46px; }
+  body.menu #tabs { background: none; padding: 0; margin-top: 10px; } body.menu #tabs #gear { flex: none; width: 44px; min-height: 36px; padding: 0; font-size: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 9px; margin-right: 12px; }
+  body.menu #tabs [data-tab] { background: #e3e3e8; border-radius: 0; min-height: 36px; box-shadow: none; } body.menu #tabs [data-tab=cast] { border-radius: 9px 0 0 9px; } body.menu #tabs [data-tab=roster] { border-radius: 0 9px 9px 0; } body.menu #tabs [data-tab].on { background: var(--blue); color: #fff; }
+  .isles button.on { background: var(--c); color: #fff; } .isles button i { font-style: normal; font-weight: 400; opacity: .75; margin-left: 2px; }
+  .quick { display: flex; gap: 6px; margin-top: 8px; } .quick button { flex: 1; min-height: 58px; border-radius: 12px; border: 1px solid #c9c9d2; background: #fff; font: inherit; font-weight: 600; font-size: 13px; color: inherit; padding: 4px; } .quick button.on { background: var(--blue-soft); border-color: var(--blue); } .quick .aic { display: block; width: auto; margin-bottom: 3px; }
+  .wherebtn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; border-radius: 12px; border: 1px solid #c9c9d2; background: #fff; padding: 6px 12px; font: inherit; text-align: left; color: inherit; }
+  .wherebtn .grow { flex: 1; min-width: 0; } .wherebtn b { display: block; font-size: 16px; } .wherebtn small { color: var(--soft); font-size: 12px; } .wherebtn .s { color: var(--blue, #0a66d8); font-size: 13px; white-space: nowrap; }
+  .item canvas { width: 32px; height: 32px; image-rendering: pixelated; flex: none; border-radius: 6px; }
+  .item .t { font-weight: 600; } .item .s { color: var(--soft); font-size: 13px; }
+  .tag { font-size: 11px; border-radius: 6px; padding: 2px 6px; background: #ececf0; color: var(--soft); white-space: nowrap; }
+  .tag.found { background: #e3f4ea; color: var(--green); } .tag.wait { background: #fff1d6; color: var(--amber); } .tag.live { background: #e3f4ea; color: var(--green); }
+  .empty { color: var(--soft); text-align: center; padding: 18px 8px; font-size: 14px; }
+  #card { position: absolute; left: 10px; right: 10px; bottom: 66px; margin: 0 auto; max-width: 380px; background: var(--card); border-radius: 14px; padding: 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .35); }
+  .cardin h3 { margin: 0 0 4px; font-size: 14px; } .cardin p { margin: 0 0 8px; color: var(--soft); font-size: 12px; } .cardin .row { flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; } .cardin .row .btn { width: auto; flex: 0 0 auto; min-width: 44px; margin: 0; } .cardin .boxlist .row { flex-wrap: wrap; gap: 4px; justify-content: flex-end; } .cardin .boxlist .grow { flex: 1 1 calc(100% - 30px); min-width: 0; font-size: 13px; } .cardin .boxlist .row .btn { min-width: 44px; padding: 6px 0; flex: 1 1 40%; } .cardin select, .cardin input { max-width: 100%; }
+  #card .x { position: absolute; top: 6px; right: 6px; border: 0; background: none; width: 36px; height: 36px; font-size: 20px; color: var(--soft); }
+  #card h3 { margin: 0 30px 2px 0; font-size: 16px; } #card p { margin: 0 0 10px; color: var(--soft); font-size: 13px; }
+  .note { font-size: 12px; color: var(--soft); margin: 14px 4px 0; }
+  .guide { margin-bottom: 14px; border: 1px solid #b9d4f6; background: var(--blue-soft); }
+  .guide ol { margin: 6px 0 10px; padding-left: 20px; } .guide li { margin: 4px 0; }
+
+  select, textarea { font: inherit; color: inherit; width: 100%; border: 1px solid var(--line); border-radius: 9px; background: var(--card); padding: 8px 10px; }
+  select { min-height: 38px; } textarea { min-height: 76px; resize: none; display: block; }
+  .field { margin-top: 12px; } .field > span { display: block; font-size: 12px; font-weight: 600; color: var(--soft); margin: 0 2px 4px; }
+  .field small { font-weight: 400; }
+  input[type=date], input[type=time] { border: 1px solid var(--line); border-radius: 9px; min-height: 38px; padding: 0 8px; background: var(--card); min-width: 0; }
+  #me { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 9px; min-height: 34px; padding: 0 6px; font-size: 13px; max-width: 128px; flex: none; }
+  .tl { margin-top: 12px; } .tlrow { display: flex; gap: 10px; padding: 7px 0; align-items: flex-start; }
+  .tlrow > i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); font-style: normal; font-size: 12px; line-height: 16px; text-align: center; color: #fff; margin-top: 1px; }
+  .tlrow.done > i { background: var(--green); border-color: var(--green); } .tlrow.done .t { color: var(--soft); }
+  .tlrow.now > i { border-color: var(--blue); box-shadow: inset 0 0 0 4px var(--blue); } .tlrow.now .t { font-weight: 700; }
+  .tlrow.next .t { color: var(--soft); } .tlrow .s { color: var(--soft); font-size: 13px; margin-top: 2px; }
+  .calgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; } .calgrid .wd { text-align: center; font-size: 11px; color: var(--soft); font-weight: 600; }
+  .calgrid .day { border: 1px solid var(--line); background: var(--card); border-radius: 8px; min-height: 54px; padding: 3px 0; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .calgrid .day.on { border-color: var(--blue); background: var(--blue-soft); } .calgrid .day small { font-size: 9px; color: var(--soft); }
+  .dots { display: flex; gap: 2px; height: 7px; } .dots i, i.k { display: inline-block; width: 7px; height: 7px; border-radius: 50%; } i.c { background: var(--blue); } i.t { background: var(--red); } i.w { background: var(--amber); }
+  #gear { flex: none; padding: 0 10px; } .tabs button[hidden] { display: none; } .sayline { border: 1px solid var(--line); border-radius: 8px; min-height: 36px; padding: 0 8px; font-size: 14px; min-width: 0; background: var(--card); color: var(--ink); }
+  .ledger .item { align-items: flex-start; gap: 8px; padding: 8px 10px; } .ledger .item canvas { margin-top: 2px; }
+  .ledger input, .tname { border: 1px solid var(--line); border-radius: 8px; min-height: 32px; padding: 0 8px; font-size: 14px; width: 100%; min-width: 0; background: var(--card); color: var(--ink); }
+  .ledger input.pname { font-weight: 600; margin-bottom: 6px; } input.tname, .ledger input.tname { width: 96px; flex: none; font-weight: 700; }
+  .ledger .tsel, select.camp { border: 1px solid var(--line); border-radius: 8px; min-height: 32px; font-size: 13px; background: var(--card); color: var(--ink); max-width: 86px; } select.camp { max-width: none; min-width: 0; width: 0; flex: 1 1 0; }   /* takes what room is left, never more */
+  /* SETTINGS, CUT AND DRY (Tom, 2026-12-04): chips for what is picked and what can be, the schedule as players see it, and
+     Begin held at the bottom of the page while the boxes scroll under it. */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pick { border: 1px solid var(--line); background: var(--card); border-radius: 16px; min-height: 32px; padding: 0 12px; font: inherit; font-size: 14px; color: inherit; display: inline-flex; align-items: center; gap: 6px; }
+  .pick { white-space: nowrap; flex-direction: row; } .pick.on { border-color: var(--blue); background: var(--blue); color: #fff; font-weight: 600; } .pick i { font-style: normal; opacity: .8; display: inline; width: auto; height: auto; background: none; }
+  .pickbox { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .pickbox .kindtabs { display: flex; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--line); scrollbar-width: none; } .pickbox .kindtabs::-webkit-scrollbar { display: none; }
+  .pickbox .kindtabs button { flex: none; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--soft); padding: 9px 12px 7px; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .pickbox .kindtabs button.on { color: var(--blue); border-bottom-color: var(--blue); }
+  .pickbox #startgrid { padding: 2px 10px 10px; } .kindhead { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); margin: 10px 0 0; } .kindhead + .chips { margin-top: 5px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px 6px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-size: 11px; line-height: 1.15; min-height: 66px; }
+  .tile canvas { width: 32px; height: 32px; image-rendering: pixelated; flex: none; } .tile span { text-align: center; overflow-wrap: anywhere; }
+  .tile.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 14%, var(--card)); font-weight: 600; }
+  .addp { display: block; width: 100%; margin-top: 6px; min-height: 36px; border: 1.5px dashed var(--line); border-radius: 9px; background: none; color: var(--soft); font-size: 20px; line-height: 1; }
+  .seg.filter { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); } .seg.filter button { min-height: 30px; font-size: 13px; border-radius: 15px; }
+  .sumline .grow { font-size: 13px; color: var(--soft); } .warnline { color: #b25000; }
+  .schedlist { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 4px; } .schedlist .s { font-size: 12px; font-weight: 700; color: var(--soft); margin: 8px 2px 2px; } .schedlist .sr { display: flex; gap: 10px; padding: 3px 2px; font-size: 14px; } .schedlist .sr b { width: 70px; flex: none; font-weight: 600; } .schedlist .quietday { color: var(--soft); }
+  /* the Players tab: a box a tribe, a short row a player, opening when tapped */
+  .tribebox { margin-top: 12px; padding: 10px 12px 4px; } .tribebox .thd { gap: 8px; align-items: center; margin-bottom: 4px; } .soft { color: var(--soft); font-size: 13px; }
+  .prow { border-top: 1px solid var(--line); } .ptop { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; } .ptop b { font-size: 15px; } .ptop .chev { color: var(--soft); width: 14px; text-align: center; flex: none; } .ptop canvas { flex: none; width: 26px; height: 26px; image-rendering: pixelated; }
+  .tag.cpu { background: #e6efff; color: var(--blue, #0a66d8); } .addrow { align-items: stretch; } .addrow .addp { flex: none; width: 56px; } .addrow .fillp { flex: 1; min-height: 40px; }
+  .dials { display: flex; flex-direction: column; gap: 6px; } .dial { display: flex; align-items: center; gap: 6px; font-size: 14px; } .dsep { height: 1px; background: var(--line); margin: 4px 0; } .think { width: 128px; height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; flex: none; } .think i { display: block; height: 100%; background: var(--blue, #0a66d8); border-radius: 6px; } .think.low i { background: var(--red, #d6453d); } .dvhead { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--soft); }
+  .pip { width: 34px; height: 26px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); padding: 0; font-size: 12px; color: var(--soft); } .pip.on { background: var(--blue, #0a66d8); border-color: var(--blue, #0a66d8); color: #fff; } .pip.zero { width: 26px; } .pip.zero.on { background: var(--soft); border-color: var(--soft); }
+  .pmore { padding: 2px 0 12px; display: flex; flex-direction: column; gap: 8px; } .pmore input { border: 1px solid var(--line); border-radius: 8px; min-height: 36px; padding: 0 10px; font-size: 14px; width: 100%; min-width: 0; background: var(--card); color: var(--ink); } .pmore input.pname { font-weight: 600; }
+  /* the Challenge event's set-up: chips in the narrow third column */
+  .c3det .chips { gap: 3px; margin-top: 2px; } .c3det .pick { min-height: 26px; padding: 0 8px; font-size: 12.5px; border-radius: 13px; white-space: normal; text-align: left; line-height: 1.15; } .c3det .seg.filter { margin-top: 4px; padding-top: 4px; } .c3det .seg.filter button { min-height: 24px; font-size: 11.5px; padding: 0 7px; }
+  .c3det .pbox > span { font-weight: 700; } .c3det .moveto { width: 100%; margin: 2px 0 4px; } .c3det .moveto button { min-height: 26px; font-size: 12px; width: 100%; justify-content: flex-start; }
+  .boxlist { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; } .boxlist .row { gap: 8px; align-items: center; } .boxlist canvas { width: 20px; height: 20px; image-rendering: pixelated; flex: none; } #boxadd { width: 100%; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font-size: 14px; padding: 0 8px; }
+  .tab.footed:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+  .tab.footed > .setbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+  .tab.footed > .setfoot { position: static; flex: none; touch-action: none; margin-top: 0; }
+  .tab.footed:not([hidden]) { padding-top: 10px; }   /* (2026-12-15: "those widths need to be the same, and the buttons centred in them the same": the top band, dark bar to the scrolling list, and the bottom band, list to the tool bar, are each 10 + 36 + 10) */
+  .setfoot { position: sticky; bottom: -12px; margin: 14px -12px -12px; padding: 10px 12px; background: var(--bg); z-index: 2; }   /* (2026-12-15: "the top margin and the bottom margin do not match": no line; 10px above and below, as the Season / Players row has above it) */
+  .setfoot .btn { min-height: 36px !important; }   /* as tall as the Season / Players row */   /* as slim as the Season / Players row at the top (Tom, 2026-12-11, 11:17: "still looks a lot bigger than the top"): no room left under it for the phone's home bar, the tool bar below already keeps clear of that */
+  .sw { display: flex; align-items: center; gap: 10px; min-height: 38px; cursor: pointer; } .sw input { width: 20px; height: 20px; margin: 0; accent-color: var(--blue); } .sw span { flex: 1; }
+  .item .when { font-weight: 600; width: 62px; flex: none; font-variant-numeric: tabular-nums; }
+  .edit { padding: 2px 12px 12px; border-bottom: 1px solid var(--line); background: var(--blue-soft); }
+  .warnbox { background: #fff1d6; color: var(--amber); border-radius: 10px; padding: 8px 10px; font-size: 13px; margin-top: 8px; }
+  .syl { white-space: pre-wrap; font-size: 14px; line-height: 1.5; margin: 0; }
+  #tabs button { font-size: 13px; padding: 0 2px; }
+  .game { margin-bottom: 8px; } .game .t { font-weight: 600; font-size: 16px; } .game .tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; } .game p { margin: 0; font-size: 14px; color: var(--ink); }
+  #grip, #bar, #tools, #phead { display: none; }
+  .seg.two { background: #e3e3e8; border-radius: 10px; padding: 2px; gap: 0; flex-wrap: nowrap; } .seg.two button { flex: 1; border: 0; background: none; justify-content: center; font-weight: 600; color: var(--soft); min-height: 34px; } .seg.two button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+  .bellywrap { margin: 8px 0 2px; } .bellycells { display: flex; gap: 3px; align-items: flex-end; } .bellycells i { width: 24px; height: 14px; border-radius: 4px; background: #d9d9de; display: block; } .bellycells i.on { background: #e8a020; } .bellycells i.g { background: var(--green); } .bellycells i.gap { margin-left: 5px; }
+  /* the Backpack view on a player's card, and one thing In play with its four controls (2026-12-11) */
+  .packview .jpage { font-size: 12px; border-top: 1px dashed var(--line); padding: 4px 0 2px; white-space: normal; overflow-wrap: anywhere; } .packview .jpage b { display: block; font-size: 11px; opacity: .7; }
+  .packview { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--line); padding-top: 4px; } .packview .row { display: flex; align-items: center; gap: 6px; font-size: 12px; min-height: 22px; } .packview canvas, .packview img { width: 16px; height: 16px; image-rendering: pixelated; flex: none; } .packview small { color: var(--soft); }
+  .inplay { border-top: 1px solid var(--line); padding: 6px 0; } .inplay .t { font-size: 13px; font-weight: 600; } .inplay .acts { grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; } .inplay .acts .btn { min-height: 30px; font-size: 12px; padding: 0 6px; justify-content: center; }
+  #mergecamp { flex-wrap: wrap; } #mergecamp button { flex: 1 1 45%; }
+  .sendrow { display: flex; gap: 3px; align-items: center; flex-wrap: wrap; } .sendrow .send { min-height: 28px; padding: 0 8px; font-size: 13px; flex: none; min-width: 0; } .sendrow .novote { flex: none; min-height: 26px; font-size: 11px; padding: 0 6px; margin: 0; white-space: nowrap; letter-spacing: 0; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; } .acts .btn { justify-content: flex-start; text-align: left; }
+  .item.sel { background: var(--blue-soft); }
+
+  /* ---- a phone: one side at a time, each the whole screen, and one switch that never moves ---- */
+  @media (max-width: 760px), (max-height: 520px) {
+    header, #gamewrap .side, #mapwrap .side { display: none; }
+    /* the strip under the iPhone clock is plain dark, so the phone has nothing of the map to blur there */
+    body { height: 100dvh; padding-top: calc(env(safe-area-inset-top) * 1.25); background: #1c1c1e; }   /* (2026-12-15: the phone blurs a band below its clock; the top bar sits clear of it) */
+    #bar { display: flex; flex: none; align-items: center; gap: 10px; background: #1c1c1e; padding: 6px max(12px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+    #bar .back { color: #a9a9b2; text-decoration: none; font-size: 24px; line-height: 1; width: 32px; height: 36px; display: flex; align-items: center; justify-content: center; }
+    #bar .two { flex: 1; display: flex; background: #38383c; border-radius: 10px; padding: 2px; max-width: 420px; margin: 0 auto; }
+    #bar .two button { flex: 1; border: 0; background: none; color: #d6d6dc; border-radius: 8px; min-height: 36px; font-size: 15px; font-weight: 500; }
+    #bar .two button.on { background: #fff; color: #1c1c1e; font-weight: 600; }
+    #dot { width: 10px; height: 10px; border-radius: 50%; background: #6b6b70; margin: 0 11px; flex: none; }
+    #dot.on { background: #34c759; }
+    main[data-show=game] #gamewrap { border-right: 0; }
+    html.homeapp main[data-show=game] #gamewrap { padding-bottom: env(safe-area-inset-bottom); background: #1c1c1e; }   /* the home-screen app: the game's bottom buttons stay above the phone's own bar */
+    main[data-show=both] #gamewrap, main[data-show=crew] #gamewrap { position: absolute; left: -200vw; top: 0; height: 100%; width: 100vw; }
+    #search { top: 10px; left: max(10px, env(safe-area-inset-left)); }
+    #rooms { top: 44px; left: max(10px, env(safe-area-inset-left)); }
+    #roambox { top: 10px; right: max(10px, env(safe-area-inset-right)); }
+    #menubtn { top: 10px; right: max(10px, env(safe-area-inset-right)); }
+    #armed { top: 100px; left: 10px; right: 10px; transform: none; max-width: none; justify-content: space-between; }
+    #toast { top: 168px; }
+  }
+  /* held upright: the map is the screen, and the panel is a sheet you pull up over it, like a phone map */
+  @media (max-width: 760px) {
+    main { flex-direction: column; }
+    #panel { width: auto; height: 46%; border-left: 0; border-radius: 16px 16px 0 0; margin-top: -14px; z-index: 2; box-shadow: 0 -3px 14px rgba(0, 0, 0, .28); overflow: hidden; }
+    /* the tools along the bottom, the Player or Host switch along the top */
+    #bar { order: -1; padding: 4px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); }
+    #bar .two button { min-height: 32px; }
+    #tools { display: flex; flex: none; justify-content: space-around; align-items: center; background: #1c1c1e; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); z-index: 4; }
+    #tools button { border: 0; background: none; color: #e6e6ea; font-size: 10.5px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 46px; min-height: 56px; border-radius: 10px; padding: 0 4px; }
+    #tools button i { font-style: normal; font-size: 24px; line-height: 1.1; height: 28px; pointer-events: none; }
+    #tools button.on { background: var(--blue); color: #fff; }
+    /* THE MIC BUTTON (Tom, 2026-12-14, 12:25 to 12:27): a seventh button, like the others; a red dot when a mic is live, a gray one when not */
+    #callbtn i { position: relative; } #callbtn .mdot { position: absolute; right: -3px; top: 1px; width: 9px; height: 9px; border-radius: 50%; background: #8e8e93; border: 2px solid #1c1c1e; } #callbtn.live .mdot { background: #ff3b30; }
+    main[data-show=game] ~ #tools { display: none; }
+    body.shut:not(.menu) #panel { display: none; }
+    body:not(.menu) #panel #tabs { display: none; }               /* the tool row does this job on a phone */
+    body:not(.menu) #phead { display: flex; align-items: center; padding: 0 14px 4px; flex: none; } #phead b { flex: 1; font-size: 16px; } #pshut { border: 0; background: none; color: var(--soft); font-size: 24px; line-height: 1; width: 34px; height: 30px; } #pshut { order: -1; margin: 0 2px 0 0; }   /* THE X IS LEFT OF THE TITLE (Tom, 2026-12-11, 17:41: "Put the X to the left of the titles ... like Apple does it. And then put the buttons on the right, where your thumb is"; in Score the X sat right above the Split button) */
+    .tcol .pcard .pchead .px { order: -1; margin-right: 2px; }
+    #menubtn { display: none; }
+    /* no line to pull the sheet taller or shorter (Tom, 2026-12-02: "not have that annoying line"): the cross shuts it. The grip stays in the page, unseen: crew.js tells a phone by it */
+    #grip { display: flex; flex: none; width: 100%; height: 10px; border: 0; background: none; padding: 0; pointer-events: none; }
+    #grip i { display: none; }
+    #panel .tabs { margin-top: 0; }
+    #layers, #zoom { bottom: 26px; }
+    #mapwrap.tiny .float { display: none; }
+    /* the card for a selected thing is a sheet over the panel, so the map stays in view */
+    #card { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); max-width: none; height: auto; max-height: 46%; overflow-y: auto; border-radius: 16px 16px 0 0; box-shadow: 0 -4px 16px rgba(0, 0, 0, .3); padding: 14px; z-index: 5; }
+    /* while typing, the sheet and the card stay at the bottom and are lifted clear of the phone's keyboard (Tom, 2026-12-02: the card
+       "started coming from the top. I need it to come from the bottom"). --kb is how tall the keyboard is (crew.js) */
+    body.typing #panel { position: fixed; left: 0; right: 0; top: auto; bottom: var(--kb, 0px); height: min(46dvh, calc(100dvh - var(--kb, 0px) - 70px)) !important; margin: 0; z-index: 6; }
+    body.typing #card { top: auto; bottom: var(--kb, 0px); max-height: calc(100dvh - var(--kb, 0px) - 70px); z-index: 7; }
+  }
+  /* held sideways: the switch is a rail down the left, the map and the panel sit side by side */
+  @media (max-height: 520px) and (min-width: 761px) {
+    body { flex-direction: row; }
+    #bar { order: -1; flex-direction: column; padding: 8px 6px 8px max(6px, env(safe-area-inset-left)); gap: 8px; }
+    #bar .two { flex-direction: column; flex: 1; max-width: none; margin: 0; width: 52px; }
+    #bar .two button { font-size: 13px; }
+    #dot { margin: 6px 0; }
+    #panel { width: 300px; }
+    #search { top: 10px; }
+    #rooms { top: 44px; }
+    #armed, #toast { top: 58px; }
+  }
+  .scoregrid { display: grid; gap: 8px; overflow-x: auto; margin: 2px 0 10px; }
+  .scol { background: #fff; border: 1px solid #e3e3e8; border-top: 4px solid; border-radius: 10px; padding: 8px 9px; min-width: 0; }
+  .sname { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sname i, .sf i { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+  .stot { font-size: 30px; font-weight: 800; line-height: 1.1; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .srate { font-size: 12px; color: #6e6e73; margin-bottom: 6px; }
+  .srow { display: grid; grid-template-columns: 1fr auto; gap: 0 6px; border-top: 1px solid #f0f0f3; padding: 5px 0; font-size: 13px; }
+  .srow b { font-variant-numeric: tabular-nums; text-align: right; } .srow small { grid-column: 1 / 3; color: #6e6e73; font-size: 11px; }
+  .srow.off { color: #a1a1a6; }
+  .sfeed { display: flex; flex-direction: column; }
+  .sf { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid #f0f0f3; font-size: 13px; }
+  .sf b { color: #1a7f37; font-variant-numeric: tabular-nums; } .sf small { color: #8e8e93; font-size: 11px; } .sf.note .w { color: #6e6e73; }
+  .gobar { position: sticky; bottom: -12px; display: flex; align-items: center; gap: 8px; background: rgba(242,242,247,.96); backdrop-filter: blur(6px); margin: 8px -12px -12px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #e3e3e8; min-height: 48px; }
+  .gobar .gn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; white-space: nowrap; overflow: hidden; } .gobar .gn b { overflow: hidden; text-overflow: ellipsis; } .gobar .hint { margin: 0; }
+  /* the Score tab (2026-12-11): a slim bar (which split, Stretch or Season, Split), then the three columns; a row is a name and its number */
+  .scbar { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; } .scbar .btn { min-height: 30px; min-width: 30px; padding: 0 8px; font-size: 13px; flex: none; } .scbar .sclabel { flex: 1 1 auto; min-width: 0; text-align: center; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .scbar .seg { flex: none; } .scbar .seg button { min-height: 30px; padding: 0 7px; font-size: 12px; }
+  .score3 { grid-template-columns: 1fr 1.1fr 1.1fr; } .score3 .c3b span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .score3 .c3b b.n { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; font-size: 12px; } .score3 .c3b .rk { flex: none; width: 12px; color: #8e8e93; font-size: 10px; text-align: right; } .score3 .c3b.on .rk { color: #d1d1d6; } .score3 .c3b.flat { background: #f7f7f9; } .score3 .c3b.sub { min-height: 24px; margin-left: 8px; font-size: 11px; background: #fff; border-style: dashed; }
+  .thirds { display: grid; grid-template-columns: 0.95fr 1fr 1.25fr; gap: 4px; } .c3 { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .c3 .ch { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--soft); margin: 0 0 1px 2px; }
+  .c3b { display: flex; align-items: center; gap: 4px; text-align: left; border: 1px solid #e3e3e8; background: #fff; border-radius: 6px; min-height: 30px; padding: 2px 5px; font: inherit; font-size: 12px; line-height: 1.1; color: #1c1c1e; min-width: 0; overflow: hidden; } .c3b i { width: 7px; height: 7px; border-radius: 50%; flex: none; } .c3b small { margin-left: auto; color: var(--soft); font-size: 10.5px; } .c3b .aic { font-size: 13px; width: auto; flex: none; }
+  .c3b.on { background: #1c1c1e; color: #fff; border-color: #1c1c1e; } .c3b.on small { color: #d1d1d6; }
+  #tab-areas { padding: 4px 4px 10px; }
+  #tab-areas .gobar { margin: 4px -4px -10px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); min-height: 42px; }
+  .quick.tight { gap: 4px; margin: 4px 0 6px; } .quick.tight button { min-height: 34px; border-radius: 7px; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+  /* TIGHT CARDS (Tom, 2026-12-03: "the margins to be even tighter on these cards. Because we're a data heavy game. We're a
+     data driven host. We like data. We're engineers."). Every host tool's panel, not Settings: small headers, slim rows,
+     small margins, more on the screen. */
+  body:not(.menu) #panel .tab { padding: 4px 4px 10px; }
+  body:not(.menu) #panel h2 { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--soft); margin: 8px 2px 3px; }
+  body:not(.menu) #panel h2:first-child { margin-top: 0; }
+  body:not(.menu) #panel .card { padding: 7px 8px; border-radius: 8px; }
+  body:not(.menu) #panel .hint { font-size: 12px; margin: 3px 2px 0; }
+  body:not(.menu) #panel .list { border-radius: 8px; }
+  body:not(.menu) #panel .item { padding: 4px 8px; gap: 7px; min-height: 34px; }
+  body:not(.menu) #panel .item canvas { width: 22px; height: 22px; }
+  body:not(.menu) #panel .item .t { font-size: 13.5px; } body:not(.menu) #panel .item .s { font-size: 11.5px; }
+  body:not(.menu) #panel .seg { gap: 4px; } body:not(.menu) #panel .seg button { min-height: 30px; padding: 0 8px; font-size: 13px; border-radius: 7px; }
+  body:not(.menu) #panel .seg.two { padding: 2px; border-radius: 8px; } body:not(.menu) #panel .seg.two button { min-height: 28px; }
+  body:not(.menu) #panel .btn { min-height: 34px; border-radius: 8px; padding: 0 12px; } body:not(.menu) #panel .btn.small { min-height: 28px; padding: 0 9px; font-size: 12.5px; }
+  body:not(.menu) #panel .field { margin-top: 6px; } body:not(.menu) #panel .field > span { font-size: 10.5px; margin: 0 2px 2px; }
+  body:not(.menu) #panel select { min-height: 32px; padding: 4px 8px; border-radius: 7px; } body:not(.menu) #panel textarea { min-height: 56px; padding: 6px 8px; border-radius: 7px; }
+  body:not(.menu) #panel .catalog { grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 3px; }
+  body:not(.menu) #panel .cat { padding: 4px 2px 3px; gap: 2px; font-size: 10.5px; border-width: 1.5px; border-radius: 7px; box-shadow: none; line-height: 1.1; }
+  body:not(.menu) #panel .cat canvas, body:not(.menu) #panel .cat img, body:not(.menu) #panel .cat svg, body:not(.menu) #panel .cat .ico { width: 30px; height: 30px; }
+  body:not(.menu) #phead { padding: 0 10px 2px; } body:not(.menu) #phead b { font-size: 14px; }
+  .boat3 { display: grid; grid-template-columns: 0.9fr 1.3fr 0.9fr; gap: 5px; align-items: start; } .boat3 .field { margin-top: 0; min-width: 0; }
+  .boat3 .seg { flex-direction: column; flex-wrap: nowrap; gap: 2px; } .boat3 .seg button { width: 100%; justify-content: flex-start; min-height: 30px; font-size: 12.5px; padding: 0 7px; white-space: nowrap; overflow: hidden; }
+  .boat3 .wherebtn { flex-direction: column; align-items: flex-start; gap: 1px; min-height: 0; padding: 5px 7px; border-radius: 7px; position: relative; } .boat3 .wherebtn b { font-size: 13px; line-height: 1.15; } .boat3 .wherebtn small { font-size: 11px; } .boat3 .wherebtn .aic { font-size: 16px; } .boat3 .wherebtn .s { font-size: 12px; margin-top: 2px; } .boat3 .wherebtn .isle { margin-top: 2px; }
+  body:not(.menu) #panel .boat3 + .hint { margin-top: 4px; }
+  .tribes3 { display: grid; gap: 4px; align-items: start; } .tcol { min-width: 0; } .tcol h2 small { font-weight: 400; text-transform: none; letter-spacing: 0; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body:not(.menu) #panel .tcol .item { padding: 3px 5px; gap: 4px; min-height: 30px; } body:not(.menu) #panel .tcol .item canvas { width: 18px; height: 18px; } body:not(.menu) #panel .tcol .item .t { font-size: 12.5px; } body:not(.menu) #panel .tcol .item .s { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tcol .item .grow { min-width: 0; } .tcol .tag { font-size: 9.5px; padding: 1px 4px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; align-items: start; } .two > div { min-width: 0; }
+  .items3 { grid-template-columns: 0.95fr 1.05fr 1.3fr; } .items3 .c3b canvas, .items3 .c3b img, .items3 .c3b .ico, .items3 .c3b svg { width: 18px; height: 18px; image-rendering: pixelated; flex: none; } .items3 .c3b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c3det { background: #fff; border: 1px solid #e3e3e8; border-radius: 6px; padding: 4px 5px 6px; gap: 3px; } .c3det .dhead { display: flex; align-items: center; gap: 6px; } .c3det .dhead canvas, .c3det .dhead img, .c3det .dhead .ico, .c3det .dhead svg { width: 32px; height: 32px; image-rendering: pixelated; flex: none; } .c3det .dhead b { font-size: 13.5px; line-height: 1.15; }
+  .c3det .inside > .seg:first-child { display: none; } .c3det .field { margin-top: 2px !important; } .c3det .btn { width: 100%; margin-top: 3px; } .c3det .hint { margin: 2px 0 0 !important; }
+  .smartl { display: flex; align-items: flex-start; gap: 5px; font-size: 11.5px; line-height: 1.2; margin-top: 2px; } .smartl small { color: var(--soft); } .smartl input { margin: 1px 0 0; flex: none; }
+  /* tighter still (Tom, 2026-12-03: "I want these margins nice and tight. I want the view to be nice and full and complete") */
+  body:not(.menu) #panel .thirds { gap: 3px; } body:not(.menu) #panel .c3 { gap: 2px; } body:not(.menu) #panel .c3b { min-height: 28px; padding: 2px 4px; border-radius: 5px; }
+  body:not(.menu) #panel .boat3 { gap: 3px; } body:not(.menu) #panel .tribes3 { gap: 3px; } body:not(.menu) #panel .two { gap: 3px; } body:not(.menu) #panel .scoregrid { gap: 4px; }
+  body:not(.menu) #panel .card { padding: 5px 6px; } body:not(.menu) #panel h2 { margin: 6px 2px 2px; }
+  .c3det .inside .row { flex-wrap: wrap; gap: 2px 6px; margin-top: 3px !important; } .c3det .inside .row > .grow { width: 100%; flex: none; font-size: 10.5px; font-weight: 600; color: var(--soft); }
+  .c3det select, .c3det input[type=text] { font-size: 12.5px; min-height: 30px !important; padding: 3px 6px !important; width: 100%; } .c3det .step button { min-width: 30px; min-height: 28px; }
+  /* TIGHTEST (Tom, 2026-12-03: "I really want these margins tightened up even more ... The size of the buttons are kind of
+     good. Let's not even change those. Let's just tighten those margins up"). Only the space between and around things
+     shrinks: 2 px panel edges, 2 px gaps, headers hugging what they head. Buttons and rows keep their size. Not Settings. */
+  @media (max-width: 760px), (max-height: 520px) { body:not(.menu) #grip { height: 4px; } }
+  body:not(.menu) #phead { padding: 0 4px 1px 8px; } body:not(.menu) #pshut { height: 24px; }
+  body:not(.menu) #panel .tab, body:not(.menu) #tab-areas { padding: 2px 2px 6px; }
+  body:not(.menu) #tab-areas .gobar, body:not(.menu) #panel .gobar { margin: 2px -2px -6px; padding: 3px 4px calc(3px + env(safe-area-inset-bottom)); }
+  body:not(.menu) #panel h2 { margin: 3px 2px 1px; } body:not(.menu) #panel h2:first-child { margin-top: 0; }
+  body:not(.menu) #panel .ch, body:not(.menu) #panel .c3 .ch { margin: 0 0 0 2px; }
+  body:not(.menu) #panel .thirds, body:not(.menu) #panel .boat3, body:not(.menu) #panel .tribes3, body:not(.menu) #panel .two, body:not(.menu) #panel .scoregrid { gap: 2px; }
+  body:not(.menu) #panel .c3 { gap: 1px; } body:not(.menu) #panel .seg { gap: 2px; } body:not(.menu) #panel .boat3 .seg { gap: 1px; }
+  body:not(.menu) #panel .card { padding: 3px 4px; } body:not(.menu) #panel .c3det { padding: 2px 3px 3px; gap: 1px; }
+  body:not(.menu) #panel .field { margin-top: 2px; } body:not(.menu) #panel .field > span { margin: 0 1px 1px; }
+  body:not(.menu) #panel .hint { margin: 1px 2px 0; } body:not(.menu) #panel .quick.tight { margin: 1px 0 2px; gap: 2px; }
+  body:not(.menu) #panel .catalog { gap: 2px; } body:not(.menu) #panel .scol { padding: 4px 5px; } body:not(.menu) #panel .srow { padding: 2px 0; }
+  body:not(.menu) #panel .seg.two { padding: 1px; } body:not(.menu) #panel .c3det .btn { margin-top: 2px; }
+  /* COLUMNS THAT SCROLL ON THEIR OWN (Tom, 2026-12-03: "each column scrolls independently. I don't like how they all scroll
+     together. Almost like 3 cards ... the bottom is probably good ... for other extra settings. Let's keep the top clear").
+     A tab drawn as columns fills the panel: each column is its own little card that scrolls by itself, its head stays put,
+     and the bar at the foot (the one action) stays at the foot. */
+  #panel .tab.colmode:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+  #panel .tab.colmode > .thirds, #panel .tab.colmode > .tribes3 { flex: 1; min-height: 0; align-items: stretch; }
+  #panel .tab.colmode .frame { display: flex; flex-direction: column; overflow: hidden; min-height: 0; background: #e9e9ee; border-radius: 6px; padding: 0 1px 1px; gap: 0; }
+  #panel .tab.colmode .frame > .chead { flex: none; margin: 0 !important; padding: 2px 3px 1px; background: transparent; }
+  #panel .tab.colmode .frame > .cbody { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; display: flex; flex-direction: column; gap: 1px; }
+  #panel .tab.colmode .frame > .cbody::-webkit-scrollbar { display: none; }
+  #panel .tab.colmode .frame.c3det { background: #fff; border: 1px solid #e3e3e8; } #panel .tab.colmode .frame.c3det > .cbody { gap: 2px; padding: 0 2px 2px; }
+  #panel .tab.colmode .tcol .cbody .list { border-radius: 4px; flex: none; }
+  #panel .tab.colmode > .gobar { position: static; flex: none; margin: 1px -1px -4px !important; }
+  #panel .tab.colmode .tcol .list { border-radius: 4px; }
+  /* tighter again (Tom: "they can go even tighter"): 1 px edges and gaps */
+  body:not(.menu) #panel .tab, body:not(.menu) #tab-areas { padding: 1px 1px 4px; }
+  body:not(.menu) #panel .thirds, body:not(.menu) #panel .boat3, body:not(.menu) #panel .tribes3, body:not(.menu) #panel .two, body:not(.menu) #panel .scoregrid { gap: 1px; }
+  body:not(.menu) #panel .seg, body:not(.menu) #panel .quick.tight, body:not(.menu) #panel .catalog { gap: 1px; }
+  body:not(.menu) #panel h2 { margin: 2px 2px 1px; } body:not(.menu) #phead { padding: 0 2px 0 6px; }
+  /* every tool as frames (Tom, 2026-12-03: "one consistent method ... a universal looking system to be a starting point") */
+  .runcols { grid-template-columns: 0.85fr 2.15fr; } .runcols .c3b .aic { font-size: 14px; }
+  .boatstack { display: flex; flex-direction: column; gap: 3px; } .boatstack .field { margin-top: 0 !important; } .boatstack .seg { flex-wrap: wrap; } .boatstack .wherebtn { min-height: 40px; padding: 4px 8px; border-radius: 7px; } .boatstack .wherebtn b { font-size: 14px; }
+  #panel .tab.colmode .c3det > .cbody > .card { padding: 2px 1px; background: none; }
+  #panel .tab.colmode .c3det > .cbody .btn[style] { min-height: 40px !important; font-size: 15px !important; margin-top: 4px !important; }
+  .talkcols .card { background: none; padding: 2px 1px !important; } .talkcols .c3 .ch .tag { font-size: 9px; padding: 0 3px; } .talkcols .row { flex-wrap: wrap; gap: 3px; } .talkcols select { min-width: 0; }
+  .scorecols .scol { border-radius: 6px; background: #fff; border: 1px solid #e3e3e8; padding: 0; } #panel .tab.colmode .scorecols .frame { background: #fff; }
+  .scorecols .shead { padding: 3px 5px 2px !important; text-transform: none; letter-spacing: 0; color: inherit; font-size: inherit; font-weight: inherit; } .scorecols .stot { font-size: 24px; } .scorecols .srate { margin-bottom: 0; }
+  .scorecols .cbody { padding: 0 5px 4px; gap: 0 !important; } .scorecols .sfh { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--soft); margin: 5px 0 1px; }
+  .scorecols .sf { grid-template-columns: 1fr auto; gap: 0 4px; padding: 3px 0; font-size: 11.5px; } .scorecols .sf small { grid-column: 1 / 3; }
+  .talkcols .row > .grow { flex: 1 1 100%; } .talkcols select { width: 100%; }
+  #toast { display: none !important; }
+  /* frame heads with thin buttons, and a foot bar (Tom, 2026-12-03) */
+  #panel .tab.colmode .frame > .chead { display: flex; align-items: center; gap: 2px; min-height: 18px; } #panel .frame > .chead .hacts { margin-left: auto; display: flex; gap: 1px; }
+  .hacts button { border: 1px solid #c9c9d2; background: #fff; border-radius: 4px; font: inherit; font-size: 10px; font-weight: 600; line-height: 1; padding: 2px 5px; min-height: 18px; color: #3a3a3c; text-transform: none; letter-spacing: 0; } .hacts button.on { background: #1c1c1e; color: #fff; border-color: #1c1c1e; }
+  #panel .tab.colmode .frame > .cfoot { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 2px 1px 1px; border-top: 1px solid #e3e3e8; }
+  #panel .frame > .cfoot .btn { width: 100%; min-height: 40px; font-size: 15px; }
+  /* Move */
+  .movecols { grid-template-columns: 0.9fr 1.15fr 1.25fr; }
+  .movecols .sub { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--soft); margin: 4px 2px 0; }
+  .movecols .subb { display: flex; align-items: center; gap: 3px; border: 0; background: none; text-align: left; font-family: inherit; padding: 3px 2px 1px; } .movecols .subb small { margin-left: auto; font-weight: 400; } .movecols .subb.on { color: #0a66d8; }
+  .movecols .c3b.on { background: #0a66d8; border-color: #0a66d8; color: #fff; } .movecols .c3b.on small { color: #d6e6fb; }
+  .towhere { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; border: 1px solid #c9c9d2; border-radius: 6px; padding: 4px 6px; font-size: 13px; min-height: 32px; } .towhere .aic { font-size: 16px; } .towhere .hint { margin: 0 !important; }
+  #tab-areas .c3det .seg { flex-wrap: wrap; } #tab-areas .c3det .seg button { min-height: 28px; font-size: 12px; padding: 0 6px; }
+  /* Move people */
+  .movecols { grid-template-columns: 1fr 1.15fr 1.15fr; }
+  .movecols .tribeb { border-left: 3px solid var(--c); margin-top: 2px; } .movecols .tribeb i, .fromto .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 3px; }
+  .movecols .oneb { margin-left: 8px; min-height: 26px !important; font-size: 11.5px; }
+  .movecols .isleb.open { background: #f2f2f7; font-weight: 700; } .movecols .placeb { margin-left: 8px; min-height: 26px !important; font-size: 11.5px; } .movecols .subb { margin-left: 6px; }
+  .fromto { display: flex; flex-direction: column; gap: 2px; border: 1px solid #c9c9d2; border-radius: 6px; padding: 4px 6px; } .fromto .ft { display: flex; flex-direction: column; } .fromto small { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--soft); } .fromto b { font-size: 13.5px; display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
+  #panel .tab.colmode .tcol.frame > .thead { flex-wrap: wrap; } .tcol .thead > h2 { flex: 1 1 0; min-width: 0; margin: 0; } .tcol .thead > .tstrip { flex: 1 0 100%; order: 3; margin: 1px 0 0; }   /* the tribe's head: its name, then where it is with Roam and Home; none of it scrolls */
+  .tcol h2 .tscore { margin-left: auto; text-transform: none; letter-spacing: 0; color: #1c1c1e; font-size: 13px; } .tcol h2 .tscore em { font-style: normal; font-weight: 500; font-size: 10px; color: var(--soft); }
+  .tcol .sfh { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--soft); margin: 6px 2px 1px; } .tcol .srow { padding: 2px 3px; font-size: 12px; } .tcol .sf { display: grid; grid-template-columns: 1fr auto; gap: 0 4px; padding: 2px 3px; font-size: 11px; border-bottom: 1px solid #f0f0f3; } .tcol .sf small { grid-column: 1 / 3; color: #8e8e93; font-size: 10px; } .tcol .sf b { color: #1a7f37; }
+  /* Events */
+  .evcols { grid-template-columns: 1.15fr 0.9fr 1.3fr; }
+  .evcols .evb { flex-direction: column; align-items: flex-start; gap: 0; } .evcols .evb .et { font-size: 10px; color: var(--soft); font-weight: 600; } .evcols .evb.on .et { color: #d1d1d6; }
+  .evcols .stb .sn { display: inline-flex; width: 15px; height: 15px; border-radius: 50%; background: #e3e3e8; color: #3a3a3c; font-size: 10px; font-weight: 700; align-items: center; justify-content: center; flex: none; } .evcols .stb.on .sn { background: #fff; color: #1c1c1e; }
+  .evcols .stb.done .sn { background: #34c759; color: #fff; } .evcols .stb.lock { opacity: 0.45; } .evcols .stback { justify-content: center; color: var(--ink); background: #fff1d6; border: 1px solid #e0b25a; font-weight: 600; margin-top: 6px; }   /* the step trail: green when done, greyed while it cannot be used yet */
+  .evcols .sub { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: var(--soft); margin: 4px 2px 0; }
+  .evcols .c3det .seg { flex-wrap: wrap; } .evcols .c3det .seg button { min-height: 28px; font-size: 12px; padding: 0 6px; } .evcols .c3det .list .item { padding: 3px 4px; } .evcols .c3det .row { flex-wrap: wrap; gap: 3px; } .evcols .sayline { min-width: 0; width: 100%; }
+  #panel .tab.colmode .frame > .cbody > * { flex-shrink: 0; }   /* a long list scrolls; its rows never squash */
+  .evcols .c3det .list .item canvas { width: 64px !important; height: auto !important; }
+  .evcols .c3det .list.vote .item { gap: 6px; padding: 4px; align-items: center; } .evcols .c3det .list.vote .item canvas { width: 28px !important; } .evcols .c3det .list.vote .grow { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; } .evcols .c3det .list.vote .t { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; } .evcols .c3det .list.vote .btn.small, .evcols .c3det .list.vote .tag { width: auto; min-width: 0; min-height: 24px; padding: 0 10px; font-size: 11px; margin: 0; }   /* the vote: the name on top, the button under it, so every name reads on a phone */
+  .tcol h2 button.tscore { margin-left: auto; border: 1px solid #c9c9d2; background: #fff; border-radius: 5px; padding: 1px 5px; font: inherit; text-transform: none; letter-spacing: 0; color: #1c1c1e; font-size: 12.5px; display: inline-flex; align-items: baseline; gap: 3px; } .tcol h2 button.tscore.on { background: #1c1c1e; color: #fff; border-color: #1c1c1e; } .tcol h2 button.tscore.on em { color: #d1d1d6; }
+  .movecols .triberow { display: flex; gap: 1px; margin-top: 2px; } .movecols .triberow .tribeb { flex: 1; min-width: 0; margin-top: 0; }
+  .movecols .openb { flex: none; width: 24px; border: 1px solid #e3e3e8; background: #fff; border-radius: 5px; font-size: 11px; color: #3a3a3c; padding: 0; }
+  .movecols .tick { width: 14px; height: 14px; border: 1.5px solid #8e8e93; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; flex: none; background: #fff; color: #0a66d8; } .movecols .tick.on { border-color: #fff; }
+  /* THE HOST PLAYS THE BOARD (Tom, 2026-12-03): ticks on tribes and players in Tribes, where a trip stands, the player's card in its column */
+  .tick { width: 14px; height: 14px; border: 1.5px solid #8e8e93; border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; flex: none; background: #fff; color: #0a66d8; }
+  .tick.on { background: #0a66d8; border-color: #0a66d8; color: #fff; } .movecols .c3b.on .tick.on { background: #fff; color: #0a66d8; border-color: #fff; }
+  .tcol h2 .ttick, .tcol .ptick { border: 0; background: none; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .tcol h2 .ttick { width: 20px; height: 20px; margin: -2px 0 -2px -2px; } .tcol .ptick { width: 24px; align-self: stretch; } .tcol .ptick:disabled { opacity: .35; }
+  .tcol .prow { display: flex; align-items: stretch; background: #fff; } .tcol .prow + .prow { border-top: 1px solid #ececf0; } .tcol .prow .item { flex: 1; min-width: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; }
+  #panel .tab.colmode .tcol.frame { border-top: 4px solid var(--c, #0a66d8); }   /* the tribe's colour, a stripe along the top (Tom, 2026-12-07) */
+  .tcol .tnm { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; font-weight: 700; font-size: 13px; letter-spacing: 0; }   /* one line; fitNames shrinks it */
+  #panel .tab.colmode .tcol.frame > .thead { flex-wrap: wrap !important; row-gap: 2px; } #panel .tab.colmode .tcol.frame > .thead > h2 { flex: 1 0 100% !important; } #panel .tab.colmode .tcol.frame > .thead > .hacts { margin-left: 0 !important; width: 100%; justify-content: flex-start; }   /* two slim rows: the name across the top, the score and tree mail under it (a phone's column is too narrow for one) */
+  .tcol .tstrip { display: flex; align-items: center; gap: 2px; font-size: 11.5px; background: #fff; border-left: 3px solid var(--c, #0a66d8); border-radius: 4px; padding: 2px 3px; margin-bottom: 1px; } .tcol .tstrip small { color: var(--soft); }
+  .tcol .tstrip.there { background: #eef5ff; } .tcol .tstrip .mini { border: 1px solid #c9c9d2; background: #fff; border-radius: 5px; min-width: 28px; min-height: 26px; padding: 0 3px; font-size: 14px; }
+  .tcol .pcard, .tcol .mailbox { background: #fff; border-radius: 4px; padding: 4px; display: flex; flex-direction: column; gap: 3px; } .tcol .pcard .s { font-size: 11px; color: var(--soft); } .tcol .pcard .hint { margin: 0; font-size: 11px; }
+  .tcol .pcard .acts { display: flex; flex-wrap: wrap; gap: 2px; } .tcol .pcard .acts .btn { min-height: 30px; padding: 0 6px; font-size: 12px; flex: 1 1 auto; }
+  .wline { gap: 2px; } .wline input { min-width: 0; font-size: 14px; min-height: 30px; padding: 0 6px; } .wline .btn { min-height: 30px; }
+  .talkrow { display: grid; grid-template-columns: 1fr auto; gap: 4px; padding: 3px 4px; background: #fff; border-radius: 4px; font-size: 12px; } .talkrow small { color: var(--soft); } .talkrow i { color: var(--soft); }
+  #panel .tab.colmode > .movebar { position: static; flex: none; margin: 1px -1px -4px !important; }
+  .movebar .gn small { color: var(--soft); }
+  #panel .frame > .chead .hacts button { min-width: 26px; }
+  #panel .frame > .chead .backb { flex: none; border: 0; background: #0a66d8; color: #fff; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 700; line-height: 1; padding: 6px 9px; min-height: 30px; margin-right: 6px; text-transform: none; letter-spacing: 0; }   /* the way back from Move: a real back button, top left (2026-12-08) */
+  /* bigger score and tree mail buttons on each tribe (Tom, 2026-12-03) */
+  #panel .tcol .chead .hacts button { min-height: 30px; min-width: 44px; font-size: 15px; padding: 2px 6px; border-radius: 6px; }
+  #panel .tcol h2 button.tscore { min-height: 30px; font-size: 15px; padding: 2px 8px; border-radius: 6px; } #panel .tcol h2 button.tscore em { font-size: 11px; }
+  .btn:disabled { opacity: .45; }
+  .tcol .pcard .pchead { display: flex; align-items: center; gap: 6px; } .tcol .pcard .pbody { width: 48px !important; height: 48px !important; image-rendering: pixelated; flex: none; } .tcol .pcard .pchead b { font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .tcol .pcard .px { flex: none; width: 30px; height: 30px; border: 1px solid #c9c9d2; background: #fff; border-radius: 15px; font-size: 14px; color: #3a3a3c; padding: 0; }
+  .tcol .pcard .acts { display: grid !important; grid-template-columns: 1fr 1fr; gap: 2px; } .tcol .pcard .acts .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; min-width: 0; min-height: 42px !important; padding: 4px 1px !important; font-size: 10px !important; line-height: 1.1; letter-spacing: -0.2px; overflow: hidden; } .tcol .pcard .acts .btn .ic { font-size: 16px; line-height: 1; } .tcol .pcard .acts .btn .lb { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tcol .pcard .acts .btn.on { background: #1c1c1e; color: #fff; }
+  #zoom { display: none; }   /* All moved up beside Bounds (Tom, 2026-12-03) */
+  .pwrow { margin-top: 6px; gap: 4px; } .pwrow input { text-transform: uppercase; letter-spacing: 2px; min-height: 38px; font-size: 16px; padding: 0 8px; } .pwrow input.bad { border-color: var(--red, #d6453d); }
+  .givebar { display: flex; align-items: center; gap: 6px; background: var(--blue-soft); border-radius: 6px; padding: 2px 4px 2px 8px; margin: 1px 1px 2px; flex: none; min-height: 32px; } .givebar .gb { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; } .givebar small { color: var(--soft); } .givebar .btn { min-height: 28px; }
+  #panel .tcol .chead .hacts button { min-width: 0 !important; padding: 2px 5px !important; } #panel .tcol h2 button.tscore { padding: 2px 6px !important; }
+  .talkshow { margin: 1px 1px 3px; flex: none; } .talkshow button { min-height: 32px; font-size: 13px; }
+  .talkcols .dayb { justify-content: space-between; }
+  .talkcols .dayb canvas { width: 18px; height: 18px; image-rendering: pixelated; flex: none; } .talkcols .dayb.none { opacity: .55; } .talkcols .dayb .cnt { background: #0a66d8; color: #fff; border-radius: 9px; padding: 0 6px; font-weight: 700; }
+  .mailread .letter.mine { background: #eaf2ff; border-color: #c6dcfb; margin-left: 24px; } .mailread .sub { margin: 6px 4px 2px; } .talkcols .dayb small { color: var(--soft); }
+  .mailread { flex: 1; min-height: 0; } .mailread .letter { background: #fff8e8; border: 1px solid #e8d9b0; border-radius: 6px; padding: 8px 10px; margin: 2px; } .mailread .letter p { margin: 0 0 4px; font: 17px/1.35 Georgia, serif; color: #2a2116; white-space: pre-wrap; } .mailread .letter small { color: var(--soft); }
+  .evcols .evb { flex-direction: row !important; align-items: center !important; justify-content: space-between; }
+  #panel .tcol .chead .hacts { gap: 3px; } #panel .tcol .chead .hacts button.tscore { margin-left: 0; } .evcols .evb .evi { flex: none; font-size: 15px; line-height: 1; } .evcols .evb .evn { min-width: 0; }
+  .evcols .evb, .talkcols .c3b { display: flex; align-items: center; gap: 4px; text-align: left; }
+</style>
+</head>
+<body>
+<script>/* ALWAYS THE NEWEST, AND ALL OF ONE BUILD (Tom, 2026-12-02: "You need to solve the mismatch issue every update needing a
+   new link"). A phone keeps pages and their scripts for ten minutes, each on its own clock, so after an update it could show
+   a new page with old scripts, or nothing new at all until he was given a fresh link. Now:
+   1. Every script, and the game inside the host page, is asked for by this page's own date (its BUILD). So the parts are
+      always from the same update as the page. No script needs its own version number any more.
+   2. On opening, and whenever he comes back to the tab, the page asks the site whether there is a newer one. If there is,
+      it reloads itself, in place. If an update lands while the page is in view, a small bar offers it.
+   THE ADDRESS IS NEVER TOUCHED (Tom, same day: after the first version of this, Edge on his phone no longer offered "Add to
+   Home Screen" for the host page. That version sent the page on to an address with a mark on the end. This one never
+   changes the address and never moves to another one: it only reloads, as a pull-down would.)
+   Offline, or on a slow line, it carries on with what the phone has. The same lines are in survivor.html and
+   survivor_crew.html: change both. */
+(function () {
+  var W = window, top = W.parent === W, web = /^https?:$/.test(location.protocol) && !!W.fetch, q = null;
+  try { q = new URLSearchParams(location.search); } catch (e) { /* an old browser: load plainly */ }
+  var mine = Date.parse(document.lastModified) || 0;              // when the site last changed the page this phone is showing
+  W.GK_BUILD = (!top && q && q.get('b')) || (web && mine ? String(mine) : '');   // inside another page (the host page), that page hands down its build
+  /* The scripts are listed further down as plain tags of type "gk/src", which a browser reads but does not load. GK_LOAD loads
+     the ones listed so far, in order, each marked with the build. They are written as tags, with src="...", so that anything
+     which reads this page for its list of scripts (the Dev Room's Story Editor does) still finds them. */
+  W.GK_LOAD = function () { var l = document.querySelectorAll('script[type="gk/src"]:not([data-done])'); for (var i = 0; i < l.length; i++) { l[i].setAttribute('data-done', '1'); document.write('<script src="' + l[i].getAttribute('src') + (W.GK_BUILD ? '?b=' + W.GK_BUILD : '') + '"><\/script>'); } };
+  /* WITH NO INTERNET (Tom, 2026-12-04): survivor_sw.js keeps a whole copy of the game on the phone and hands it over when
+     the site cannot be reached. It is started here, by the page a person opens (never by the game framed inside it). */
+  if (web && top && 'serviceWorker' in navigator) { try { navigator.serviceWorker.register('survivor_sw.js').catch(function () { /* no store on this browser: the game still plays with a line */ }); } catch (e) { /* fine */ } }
+  if (!web || !top || !mine) return;
+  var stamp = function () {                                       // the site's own time for this page: it changes with every update
+    var c = W.AbortController ? new AbortController() : null; if (c) setTimeout(function () { c.abort(); }, 4000);
+    return fetch(location.pathname + '?now=' + Date.now(), { method: 'HEAD', cache: 'no-store', signal: c ? c.signal : undefined })
+      .then(function (r) { var t = Date.parse(r.headers.get('Last-Modified') || ''); return r.ok && t ? t : 0; }).catch(function () { return 0; });
+  };
+  var load = function () {                                        // fetch the new page into the phone's store, then reload in place
+    var again = function () { location.reload(); };
+    fetch(location.pathname + location.search, { cache: 'reload' }).then(again, again);
+  };
+  var tried = function () { try { var now = Date.now(), l = (sessionStorage.getItem('gk-reloads') || '').split(',').filter(function (t) { return now - t < 30000; }); if (l.length >= 3) return true; l.push(now); sessionStorage.setItem('gk-reloads', l.join(',')); } catch (e) { /* fine */ } return false; };   // never go round in circles: three tries in half a minute, then it only offers
+  var bar = function () {
+    if (document.getElementById('gk-new') || !document.body) return;
+    var d = document.createElement('button'); d.id = 'gk-new'; d.type = 'button'; d.textContent = 'New update. Tap to load it.';
+    d.style.cssText = 'position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9999;font:600 14px -apple-system,system-ui,sans-serif;padding:9px 14px;border:0;border-radius:18px;background:#f6c44f;color:#1d2b53;box-shadow:0 2px 10px rgba(0,0,0,.35)';
+    d.addEventListener('click', load); document.body.appendChild(d);
+  };
+  var check = function (auto) { stamp().then(function (t) { if (!t || t <= mine + 1500) return; if (auto && !tried()) load(); else bar(); }); };
+  W.GK_CHECK = check;
+  check(true);                                                    // the phone was showing an old copy
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(true); });   // coming back to it: load the update
+  W.addEventListener('pageshow', function (e) { if (e.persisted) check(true); });
+  setInterval(function () { if (!document.hidden) check(false); }, 45000);
+})();</script>
+<!-- A clean cover while the page loads, so nobody watches buttons and half-drawn screens pop in (Tom, 2026-12-02).
+     Its style is here in the tag, so it is the very first thing painted. It goes away once everything is ready. -->
+<div id="splash" style="position:fixed;inset:0;z-index:99;background:#2866a8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:ui-monospace,Menlo,Consolas,monospace;transition:opacity .35s">
+  <canvas id="splashart" width="213" height="148" style="width:min(88vw,426px);height:auto;image-rendering:pixelated;image-rendering:crisp-edges"></canvas>
+  <div style="width:120px;height:8px;background:#1d2b53;padding:2px"><div style="height:100%;width:40%;background:#f6c44f;animation:splash 1s steps(6) infinite alternate"></div></div>
+  <style>@keyframes splash { from { margin-left: 0 } to { margin-left: 60% } } #splash.gone { opacity: 0; pointer-events: none; }</style>
+</div>
+<script type="gk/src" src="stories/survivor/emblem.js"></script>
+<script>GK_LOAD();</script>
+<script>/* the emblem, drawn from code onto the cover as soon as its few kilobytes arrive */
+(function () { const E = window.SURVIVOR_EMBLEM, c = document.getElementById('splashart'); if (E && c) c.getContext('2d').drawImage(E.canvas('full'), 0, 0); })();</script>
+<script>/* OPENED FROM THE HOME SCREEN, AN iPHONE LEAVES A DARK BAND ALONG THE BOTTOM (Tom's screenshots, 2026-12-04): drawn under the clock,
+   the page is told it is shorter than the screen by the height of the clock strip. So there, upright, when the page is
+   shorter than the screen, it is made the screen's own height, and the game keeps clear of the bar at the very bottom.
+   Anywhere else (Safari, a computer) nothing changes. NOT SEEN ON A PHONE BY CLAUDE: Tom to check. */
+(function () { try {
+  const alone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); if (!alone) return;
+  const fit = () => { const up = innerHeight > innerWidth, full = Math.max(screen.height, screen.width), short = up && full - innerHeight > 20 && full - innerHeight < 90;
+    document.body.style.height = short ? full + 'px' : ''; document.documentElement.classList.toggle('homeapp', true); };
+  fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300));
+} catch (e) { /* as it was */ } })();</script>
+<script>/* the home screen icon, drawn from the same emblem (an iPhone wants a picture here, and ours are all code): the badge on its dark ground */
+(function () { try { const E = window.SURVIVOR_EMBLEM, l = document.getElementById('touchicon'); if (!E || !l) return; const b = E.canvas('badge'), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 180;
+  x.fillStyle = '#231f45'; x.fillRect(0, 0, 180, 180); x.imageSmoothingEnabled = false; const k = Math.min(164 / b.width, 164 / b.height), w = Math.round(b.width * k), h = Math.round(b.height * k); x.drawImage(b, Math.round((180 - w) / 2), Math.round((180 - h) / 2), w, h); l.href = c.toDataURL('image/png'); } catch (e) { /* the plain icon stays */ } })();</script>
+<header>
+  <h1>SURVIVE<small>Player and host view &middot; mock-up</small></h1>
+  <span id="live" class="pill">Game not started</span>
+  <nav class="tabs" id="show" aria-label="What to show"><button type="button" data-show="both">Both</button><button type="button" data-show="game">Player</button><button type="button" data-show="crew">Host</button></nav>
+</header>
+<main data-show="both">
+  <section id="gamewrap" aria-label="The game">
+    <div class="side">PLAYER VIEW &middot; what a player sees<span id="go">Host: put the player at <button type="button" data-go="island">The start beach</button></span></div>
+    <iframe id="game" title="SURVIVE, the game"></iframe>
+    <script>/* the game inside: asked for by this page's own build, so the host page and the game in it are always the same update */
+    document.getElementById('game').src = 'survivor.html' + (window.GK_BUILD ? '?b=' + window.GK_BUILD : '');</script>
+  </section>
+  <section id="mapwrap" aria-label="Map of the island">
+    <div class="side">HOST VIEW &middot; what the host and production see</div>
+    <canvas id="map"></canvas>
+    <div id="wait">Loading the island...</div>
+    <div id="search" class="float"></div>
+    <div id="rooms" class="float"></div>
+    <div id="roambox" class="float"></div>
+    <button type="button" id="menubtn" aria-label="Menu: season, schedule, games">&#9776;</button>
+    <div id="armed" class="float" hidden><span></span><button type="button">Cancel</button></div>
+    <div id="zoom" class="float"><button type="button" data-z="fit">All</button></div>
+    <div id="card" hidden></div>
+    <!-- the host's own game, when it asks him something (words, a menu): its real screen, small, with its real buttons -->
+    <div id="hostcon" hidden><canvas id="hostscreen" width="320" height="288"></canvas><div class="keys"><button type="button" data-k="left" aria-label="Left">&#9664;</button><button type="button" data-k="up" aria-label="Up">&#9650;</button><button type="button" data-k="down" aria-label="Down">&#9660;</button><button type="button" data-k="right" aria-label="Right">&#9654;</button><button type="button" data-k="b">B</button><button type="button" data-k="a">A</button></div></div>
+    <div id="toast" class="float" hidden></div>
+  </section>
+  <aside id="panel">
+    <button type="button" id="grip" aria-label="Make the panel bigger or smaller"><i></i></button>
+    <div id="phead"><button type="button" id="pshut" aria-label="Close this tool">&times;</button><b id="ptitle"></b></div>
+    <nav class="tabs" id="tabs"><button type="button" data-tab="live" hidden>Run</button><button type="button" data-tab="score" hidden>Score</button><button type="button" data-tab="place">Items</button><button type="button" data-tab="cast" class="on">Season</button><button type="button" data-tab="talk" hidden>Talk</button><button type="button" data-tab="areas" hidden>Areas</button><button type="button" data-tab="hidden">Hidden</button><button type="button" data-tab="roster" hidden>Players</button><button type="button" data-tab="schedule" hidden>Schedule</button><button type="button" data-tab="games">Games</button><button type="button" id="gear" hidden aria-label="Setup">&#9881;</button></nav>
+    <div class="tab" id="tab-live" hidden></div>
+    <div class="tab" id="tab-score" hidden></div>
+    <div class="tab" id="tab-talk" hidden></div>
+    <div class="tab" id="tab-areas" hidden></div>
+    <div class="tab" id="tab-place" hidden></div>
+    <div class="tab" id="tab-hidden" hidden></div>
+    <div class="tab" id="tab-cast"></div>
+    <div class="tab" id="tab-roster" hidden></div>
+    <div class="tab" id="tab-schedule" hidden></div>
+    <div class="tab" id="tab-games" hidden></div>
+  </aside>
+</main>
+<!-- THE HOST'S TOOLS (Tom, 2026-12-02): on a phone the map is the work space and these sit along the bottom. Each slides its
+     panel up. The gear is the full settings page (season, schedule, games). The icons are emoji, his picks. -->
+<nav id="tools" aria-label="Host tools">
+  <button type="button" data-tool="players"><i>&#128101;</i>Tribes</button><button type="button" data-tool="score"><i>&#127941;</i>Score</button><button type="button" data-tool="items"><i>&#128722;</i>Items</button><button type="button" data-tool="talk"><i>&#128172;</i>Talk</button><button type="button" data-tool="run"><i>&#127916;</i>Events</button><button type="button" data-tool="gear"><i>&#9881;&#65039;</i><span>Settings</span></button><button type="button" id="callbtn" aria-label="Mics"><i>&#127897;&#65039;<b class="mdot"></b></i>Mic</button>
+</nav>
+<!-- a phone shows one side at a time, the whole screen each: this bar is the switch, always in the same place -->
+<nav id="bar" aria-label="Player or host">
+  <div class="two"><button type="button" data-show="game">Player</button><button type="button" data-show="crew">Host</button></div>
+  <select id="me" hidden aria-label="Which player you are"></select>   <!-- once a season has begun: which cast member the Player side is -->
+  <span id="dot" title="Game not started"></span>
+</nav>
+<script type="gk/src" src="stories/survivor/catalog.js"></script>
+<script type="gk/src" src="stories/survivor/hut_room.js"></script>
+<script type="gk/src" src="stories/survivor/schedule.js"></script>
+<script type="gk/src" src="stories/survivor/season.js"></script>
+<script type="gk/src" src="stories/survivor/events.js"></script>
+<script type="gk/src" src="stories/survivor/set_landings.js"></script>
+<script type="gk/src" src="stories/survivor/games.js"></script>
+<script type="gk/src" src="stories/survivor/challenges.js"></script>
+<script type="gk/src" src="stories/survivor/crew_bots.js"></script>
+<script type="gk/src" src="stories/survivor/crew_score.js"></script>
+<script type="gk/src" src="stories/survivor/crew.js"></script>
+<script type="gk/src" src="stories/survivor/crew_paint.js"></script>
+<script>GK_LOAD();</script>
+</body>
+</html>

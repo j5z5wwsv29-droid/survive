@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#231f45">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>SURVIVE</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #231f45; overflow: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center;
+         -webkit-user-select: none; user-select: none; touch-action: none; }
+  .sv-prompt { position: fixed; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 5px; padding: 2px 11px 2px 4px; border-radius: 14px; background: rgba(28, 28, 30, .86); color: #fff; font: 600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; white-space: nowrap; pointer-events: none; }
+  .sv-prompt[hidden] { display: none; }
+  .sv-prompt .cap { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 9px; background: #e8a020; color: #231f45; font-weight: 700; font-size: 14px; text-align: center; }
+  .sv-prompt .gap { display: inline-block; width: 6px; }
+  canvas#screen { image-rendering: pixelated; image-rendering: crisp-edges; background: #fff4e0; display: block; outline: none; }
+  #pad { display: none; position: relative; width: 100%; max-width: 480px; height: 150px; }
+  @media (pointer: coarse) { #pad { display: block; } }
+  .b { position: absolute; width: 46px; height: 46px; border-radius: 50%; background: #8a82c4; color: #fff4e0;
+       font: bold 15px monospace; display: flex; align-items: center; justify-content: center; }
+  .b:active { background: #e6dcf5; color: #231f45; }
+  #up { left: 52px; top: 6px; } #left { left: 6px; top: 52px; } #right { left: 98px; top: 52px; } #down { left: 52px; top: 98px; }
+  #a { right: 12px; top: 40px; width: 54px; height: 54px; } #b { right: 76px; top: 70px; }
+  #start { left: 50%; margin-left: -23px; top: 104px; width: 46px; height: 26px; border-radius: 13px; font-size: 11px; }
+</style>
+<style>
+  /* SURVIVE's BACKPACK button is a little backpack (Tom, 2026-12-03: "I want the button to actually look like kind of a little bit backpack shaped"): the picture is the button */
+  #gk-pad .gk-pill.sv-pack { background: none !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; padding: 0 !important; overflow: visible; filter: drop-shadow(0 4px 0 #2a170c) drop-shadow(0 6px 3px rgba(60,80,0,.4)); }
+  #gk-pad .gk-pill.sv-pack.on { filter: drop-shadow(0 1px 0 #2a170c); }
+  #gk-pad .sv-pack-pic { width: 100%; height: 100%; display: block; image-rendering: pixelated; pointer-events: none; }
+  /* the backpack button's little shake: take it off to swim (game_swim.js) */
+  @keyframes sv-shake { 0%, 100% { transform: translateX(0) } 20% { transform: translateX(-4px) rotate(-4deg) } 40% { transform: translateX(4px) rotate(4deg) } 60% { transform: translateX(-3px) rotate(-2deg) } 80% { transform: translateX(3px) rotate(2deg) } }
+  #gk-pad .sv-shake .sv-pack-pic { animation: sv-shake .42s ease-in-out; }
+</style>
+</head>
+<body>
+<script>/* ALWAYS THE NEWEST, AND ALL OF ONE BUILD (Tom, 2026-12-02: "You need to solve the mismatch issue every update needing a
+   new link"). A phone keeps pages and their scripts for ten minutes, each on its own clock, so after an update it could show
+   a new page with old scripts, or nothing new at all until he was given a fresh link. Now:
+   1. Every script, and the game inside the host page, is asked for by this page's own date (its BUILD). So the parts are
+      always from the same update as the page. No script needs its own version number any more.
+   2. On opening, and whenever he comes back to the tab, the page asks the site whether there is a newer one. If there is,
+      it reloads itself, in place. If an update lands while the page is in view, a small bar offers it.
+   THE ADDRESS IS NEVER TOUCHED (Tom, same day: after the first version of this, Edge on his phone no longer offered "Add to
+   Home Screen" for the host page. That version sent the page on to an address with a mark on the end. This one never
+   changes the address and never moves to another one: it only reloads, as a pull-down would.)
+   Offline, or on a slow line, it carries on with what the phone has. The same lines are in survivor.html and
+   survivor_crew.html: change both. */
+(function () {
+  var W = window, top = W.parent === W, web = /^https?:$/.test(location.protocol) && !!W.fetch, q = null;
+  try { q = new URLSearchParams(location.search); } catch (e) { /* an old browser: load plainly */ }
+  var mine = Date.parse(document.lastModified) || 0;              // when the site last changed the page this phone is showing
+  W.GK_BUILD = (!top && q && q.get('b')) || (web && mine ? String(mine) : '');   // inside another page (the host page), that page hands down its build
+  /* The scripts are listed further down as plain tags of type "gk/src", which a browser reads but does not load. GK_LOAD loads
+     the ones listed so far, in order, each marked with the build. They are written as tags, with src="...", so that anything
+     which reads this page for its list of scripts (the Dev Room's Story Editor does) still finds them. */
+  W.GK_LOAD = function () { var l = document.querySelectorAll('script[type="gk/src"]:not([data-done])'); for (var i = 0; i < l.length; i++) { l[i].setAttribute('data-done', '1'); document.write('<script src="' + l[i].getAttribute('src') + (W.GK_BUILD ? '?b=' + W.GK_BUILD : '') + '"><\/script>'); } };
+  /* WITH NO INTERNET (Tom, 2026-12-04): survivor_sw.js keeps a whole copy of the game on the phone and hands it over when
+     the site cannot be reached. It is started here, by the page a person opens (never by the game framed inside it). */
+  if (web && top && 'serviceWorker' in navigator) { try { navigator.serviceWorker.register('survivor_sw.js').catch(function () { /* no store on this browser: the game still plays with a line */ }); } catch (e) { /* fine */ } }
+  if (!web || !top || !mine) return;
+  var stamp = function () {                                       // the site's own time for this page: it changes with every update
+    var c = W.AbortController ? new AbortController() : null; if (c) setTimeout(function () { c.abort(); }, 4000);
+    return fetch(location.pathname + '?now=' + Date.now(), { method: 'HEAD', cache: 'no-store', signal: c ? c.signal : undefined })
+      .then(function (r) { var t = Date.parse(r.headers.get('Last-Modified') || ''); return r.ok && t ? t : 0; }).catch(function () { return 0; });
+  };
+  var load = function () {                                        // fetch the new page into the phone's store, then reload in place
+    var again = function () { location.reload(); };
+    fetch(location.pathname + location.search, { cache: 'reload' }).then(again, again);
+  };
+  var tried = function () { try { var now = Date.now(), l = (sessionStorage.getItem('gk-reloads') || '').split(',').filter(function (t) { return now - t < 30000; }); if (l.length >= 3) return true; l.push(now); sessionStorage.setItem('gk-reloads', l.join(',')); } catch (e) { /* fine */ } return false; };   // never go round in circles: three tries in half a minute, then it only offers
+  var bar = function () {
+    if (document.getElementById('gk-new') || !document.body) return;
+    var d = document.createElement('button'); d.id = 'gk-new'; d.type = 'button'; d.textContent = 'New update. Tap to load it.';
+    d.style.cssText = 'position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top));transform:translateX(-50%);z-index:9999;font:600 14px -apple-system,system-ui,sans-serif;padding:9px 14px;border:0;border-radius:18px;background:#f6c44f;color:#1d2b53;box-shadow:0 2px 10px rgba(0,0,0,.35)';
+    d.addEventListener('click', load); document.body.appendChild(d);
+  };
+  var check = function (auto) { stamp().then(function (t) { if (!t || t <= mine + 1500) return; if (auto && !tried()) load(); else bar(); }); };
+  W.GK_CHECK = check;
+  check(true);                                                    // the phone was showing an old copy
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(true); });   // coming back to it: load the update
+  W.addEventListener('pageshow', function (e) { if (e.persisted) check(true); });
+  setInterval(function () { if (!document.hidden) check(false); }, 45000);
+})();</script>
+<!-- A clean cover while the page loads, so nobody watches buttons and half-drawn screens pop in (Tom, 2026-12-02).
+     Its style is here in the tag, so it is the very first thing painted. It goes away once everything is ready. -->
+<div id="splash" style="position:fixed;inset:0;z-index:99;background:#2866a8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:ui-monospace,Menlo,Consolas,monospace;transition:opacity .35s">
+  <canvas id="splashart" width="213" height="148" style="width:min(88vw,426px);height:auto;image-rendering:pixelated;image-rendering:crisp-edges"></canvas>
+  <div style="width:120px;height:8px;background:#1d2b53;padding:2px"><div style="height:100%;width:40%;background:#f6c44f;animation:splash 1s steps(6) infinite alternate"></div></div>
+  <style>@keyframes splash { from { margin-left: 0 } to { margin-left: 60% } } #splash.gone { opacity: 0; pointer-events: none; }</style>
+</div>
+<script type="gk/src" src="stories/survivor/emblem.js"></script>
+<script>GK_LOAD();</script>
+<script>/* the emblem, drawn from code onto the cover as soon as its few kilobytes arrive */
+(function () { const E = window.SURVIVOR_EMBLEM, c = document.getElementById('splashart'); if (E && c) c.getContext('2d').drawImage(E.canvas('full'), 0, 0); })();</script>
+<canvas id="screen" tabindex="0"></canvas>
+<div id="pad">
+  <div class="b" id="up" data-btn="up">&#9650;</div>
+  <div class="b" id="left" data-btn="left">&#9664;</div>
+  <div class="b" id="right" data-btn="right">&#9654;</div>
+  <div class="b" id="down" data-btn="down">&#9660;</div>
+  <div class="b" id="b" data-btn="b">B</div>
+  <div class="b" id="a" data-btn="a">A</div>
+  <div class="b" id="start" data-btn="start">MENU</div>
+</div>
+<!-- Load order matters. src/ = the shared engine. stories/survivor/ = this story.
+     To make a page for another story, copy this file and point the stories/ lines at its folder. -->
+<script type="gk/src" src="src/palette.js"></script>
+<script type="gk/src" src="src/filters.js"></script>
+<script type="gk/src" src="src/rules.js"></script>
+<script type="gk/src" src="stories/survivor/story_rules.js"></script>
+<script type="gk/src" src="src/core.js"></script>
+<script type="gk/src" src="src/pad.js"></script>
+<script type="gk/src" src="src/capture.js"></script>
+<script type="gk/src" src="src/audio.js"></script>
+<script type="gk/src" src="stories/survivor/story_music.js"></script>
+<script type="gk/src" src="src/gfx.js"></script>
+<script type="gk/src" src="src/tile_library.js"></script>
+<script type="gk/src" src="src/templates.js"></script>
+<script type="gk/src" src="src/template_props.js"></script>
+<script type="gk/src" src="src/sprites.js"></script>
+<script type="gk/src" src="src/ui_layout.js"></script>
+<script type="gk/src" src="art/drawn.js"></script>
+<script type="gk/src" src="stories/survivor/art_zorro.js"></script>
+<script type="gk/src" src="src/map_edits.js"></script>
+<script type="gk/src" src="stories/survivor/catalog.js"></script>
+<script type="gk/src" src="stories/survivor/story_art.js"></script>
+<script type="gk/src" src="stories/survivor/schedule.js"></script>
+<script type="gk/src" src="stories/survivor/game_body.js"></script>
+<script type="gk/src" src="stories/survivor/game_fire.js"></script>
+<script type="gk/src" src="stories/survivor/game_fishing.js"></script>
+<script type="gk/src" src="stories/survivor/game_journal.js"></script>
+<script type="gk/src" src="stories/survivor/game_hammock.js"></script>
+<script type="gk/src" src="stories/survivor/game_bounds.js"></script>
+<script type="gk/src" src="stories/survivor/game_pair.js"></script>
+<script type="gk/src" src="stories/survivor/game_firemake.js"></script>
+<script type="gk/src" src="stories/survivor/hut_room.js"></script>
+<script type="gk/src" src="stories/survivor/game_places.js"></script>
+<script type="gk/src" src="stories/survivor/challenges.js"></script>
+<script type="gk/src" src="stories/survivor/game_play.js"></script>
+<script type="gk/src" src="stories/survivor/data.js"></script>
+<script type="gk/src" src="stories/survivor/set_chart.js"></script>
+<script type="gk/src" src="stories/survivor/set_reef.js"></script>
+<script type="gk/src" src="stories/survivor/set_heights.js"></script>
+<script type="gk/src" src="stories/survivor/tribal_set.js"></script>
+<script type="gk/src" src="stories/survivor/auction_set.js"></script>
+<script type="gk/src" src="stories/survivor/set_even.js"></script>
+<script type="gk/src" src="stories/survivor/world.js"></script>
+<script type="gk/src" src="src/engine_ui.js"></script>
+<script type="gk/src" src="src/engine_world.js"></script>
+<script type="gk/src" src="src/engine_menu.js"></script>
+<script type="gk/src" src="src/engine_battle.js"></script>
+<script type="gk/src" src="src/engine_flow.js"></script>
+<script type="gk/src" src="src/engine_draw.js"></script>
+<script type="gk/src" src="stories/survivor/story_hooks.js"></script>
+<script type="gk/src" src="stories/survivor/story_screens.js"></script>
+<script type="gk/src" src="stories/survivor/moves.js"></script>
+<script type="gk/src" src="stories/survivor/cast.js"></script>
+<script type="gk/src" src="stories/survivor/game_swim.js"></script>
+<script type="gk/src" src="stories/survivor/set_dive.js"></script>
+<script type="gk/src" src="stories/survivor/game_dive.js"></script>
+<script type="gk/src" src="stories/survivor/game_raft.js"></script>
+<script type="gk/src" src="src/net_config.js"></script>
+<script type="gk/src" src="src/live_records.js"></script>
+<script type="gk/src" src="src/engine_boot.js"></script>
+<script>window.GK_CONSOLE = { start: { label: "<svg class='sv-pack-pic' viewBox='0 0 12 14' shape-rendering='crispEdges' aria-label='Backpack'><rect x='2' y='0' width='1' height='1' fill='#2a170c'/><rect x='3' y='0' width='1' height='1' fill='#2a170c'/><rect x='8' y='0' width='1' height='1' fill='#2a170c'/><rect x='9' y='0' width='1' height='1' fill='#2a170c'/><rect x='1' y='1' width='1' height='1' fill='#2a170c'/><rect x='2' y='1' width='1' height='1' fill='#8a5a34'/><rect x='3' y='1' width='1' height='1' fill='#8a5a34'/><rect x='4' y='1' width='1' height='1' fill='#2a170c'/><rect x='7' y='1' width='1' height='1' fill='#2a170c'/><rect x='8' y='1' width='1' height='1' fill='#8a5a34'/><rect x='9' y='1' width='1' height='1' fill='#8a5a34'/><rect x='10' y='1' width='1' height='1' fill='#2a170c'/><rect x='1' y='2' width='1' height='1' fill='#2a170c'/><rect x='2' y='2' width='1' height='1' fill='#2a170c'/><rect x='3' y='2' width='1' height='1' fill='#2a170c'/><rect x='4' y='2' width='1' height='1' fill='#2a170c'/><rect x='5' y='2' width='1' height='1' fill='#2a170c'/><rect x='6' y='2' width='1' height='1' fill='#2a170c'/><rect x='7' y='2' width='1' height='1' fill='#2a170c'/><rect x='8' y='2' width='1' height='1' fill='#2a170c'/><rect x='9' y='2' width='1' height='1' fill='#2a170c'/><rect x='10' y='2' width='1' height='1' fill='#2a170c'/><rect x='1' y='3' width='1' height='1' fill='#2a170c'/><rect x='2' y='3' width='1' height='1' fill='#b07a48'/><rect x='3' y='3' width='1' height='1' fill='#b07a48'/><rect x='4' y='3' width='1' height='1' fill='#b07a48'/><rect x='5' y='3' width='1' height='1' fill='#b07a48'/><rect x='6' y='3' width='1' height='1' fill='#b07a48'/><rect x='7' y='3' width='1' height='1' fill='#b07a48'/><rect x='8' y='3' width='1' height='1' fill='#b07a48'/><rect x='9' y='3' width='1' height='1' fill='#b07a48'/><rect x='10' y='3' width='1' height='1' fill='#2a170c'/><rect x='1' y='4' width='1' height='1' fill='#2a170c'/><rect x='2' y='4' width='1' height='1' fill='#b07a48'/><rect x='3' y='4' width='1' height='1' fill='#b07a48'/><rect x='4' y='4' width='1' height='1' fill='#b07a48'/><rect x='5' y='4' width='1' height='1' fill='#b07a48'/><rect x='6' y='4' width='1' height='1' fill='#b07a48'/><rect x='7' y='4' width='1' height='1' fill='#b07a48'/><rect x='8' y='4' width='1' height='1' fill='#b07a48'/><rect x='9' y='4' width='1' height='1' fill='#b07a48'/><rect x='10' y='4' width='1' height='1' fill='#2a170c'/><rect x='1' y='5' width='1' height='1' fill='#2a170c'/><rect x='2' y='5' width='1' height='1' fill='#5e3a22'/><rect x='3' y='5' width='1' height='1' fill='#5e3a22'/><rect x='4' y='5' width='1' height='1' fill='#5e3a22'/><rect x='5' y='5' width='1' height='1' fill='#5e3a22'/><rect x='6' y='5' width='1' height='1' fill='#5e3a22'/><rect x='7' y='5' width='1' height='1' fill='#5e3a22'/><rect x='8' y='5' width='1' height='1' fill='#5e3a22'/><rect x='9' y='5' width='1' height='1' fill='#5e3a22'/><rect x='10' y='5' width='1' height='1' fill='#2a170c'/><rect x='0' y='6' width='1' height='1' fill='#2a170c'/><rect x='1' y='6' width='1' height='1' fill='#2a170c'/><rect x='2' y='6' width='1' height='1' fill='#8a5a34'/><rect x='3' y='6' width='1' height='1' fill='#8a5a34'/><rect x='4' y='6' width='1' height='1' fill='#8a5a34'/><rect x='5' y='6' width='1' height='1' fill='#e8c25a'/><rect x='6' y='6' width='1' height='1' fill='#e8c25a'/><rect x='7' y='6' width='1' height='1' fill='#8a5a34'/><rect x='8' y='6' width='1' height='1' fill='#8a5a34'/><rect x='9' y='6' width='1' height='1' fill='#8a5a34'/><rect x='10' y='6' width='1' height='1' fill='#2a170c'/><rect x='11' y='6' width='1' height='1' fill='#2a170c'/><rect x='0' y='7' width='1' height='1' fill='#2a170c'/><rect x='1' y='7' width='1' height='1' fill='#5e3a22'/><rect x='2' y='7' width='1' height='1' fill='#8a5a34'/><rect x='3' y='7' width='1' height='1' fill='#8a5a34'/><rect x='4' y='7' width='1' height='1' fill='#8a5a34'/><rect x='5' y='7' width='1' height='1' fill='#e8c25a'/><rect x='6' y='7' width='1' height='1' fill='#e8c25a'/><rect x='7' y='7' width='1' height='1' fill='#8a5a34'/><rect x='8' y='7' width='1' height='1' fill='#8a5a34'/><rect x='9' y='7' width='1' height='1' fill='#8a5a34'/><rect x='10' y='7' width='1' height='1' fill='#5e3a22'/><rect x='11' y='7' width='1' height='1' fill='#2a170c'/><rect x='0' y='8' width='1' height='1' fill='#2a170c'/><rect x='1' y='8' width='1' height='1' fill='#5e3a22'/><rect x='2' y='8' width='1' height='1' fill='#8a5a34'/><rect x='3' y='8' width='1' height='1' fill='#8a5a34'/><rect x='4' y='8' width='1' height='1' fill='#8a5a34'/><rect x='5' y='8' width='1' height='1' fill='#8a5a34'/><rect x='6' y='8' width='1' height='1' fill='#8a5a34'/><rect x='7' y='8' width='1' height='1' fill='#8a5a34'/><rect x='8' y='8' width='1' height='1' fill='#8a5a34'/><rect x='9' y='8' width='1' height='1' fill='#8a5a34'/><rect x='10' y='8' width='1' height='1' fill='#5e3a22'/><rect x='11' y='8' width='1' height='1' fill='#2a170c'/><rect x='0' y='9' width='1' height='1' fill='#2a170c'/><rect x='1' y='9' width='1' height='1' fill='#5e3a22'/><rect x='2' y='9' width='1' height='1' fill='#8a5a34'/><rect x='3' y='9' width='1' height='1' fill='#5e3a22'/><rect x='4' y='9' width='1' height='1' fill='#5e3a22'/><rect x='5' y='9' width='1' height='1' fill='#5e3a22'/><rect x='6' y='9' width='1' height='1' fill='#5e3a22'/><rect x='7' y='9' width='1' height='1' fill='#5e3a22'/><rect x='8' y='9' width='1' height='1' fill='#5e3a22'/><rect x='9' y='9' width='1' height='1' fill='#8a5a34'/><rect x='10' y='9' width='1' height='1' fill='#5e3a22'/><rect x='11' y='9' width='1' height='1' fill='#2a170c'/><rect x='0' y='10' width='1' height='1' fill='#2a170c'/><rect x='1' y='10' width='1' height='1' fill='#5e3a22'/><rect x='2' y='10' width='1' height='1' fill='#8a5a34'/><rect x='3' y='10' width='1' height='1' fill='#5e3a22'/><rect x='4' y='10' width='1' height='1' fill='#a06a3c'/><rect x='5' y='10' width='1' height='1' fill='#a06a3c'/><rect x='6' y='10' width='1' height='1' fill='#a06a3c'/><rect x='7' y='10' width='1' height='1' fill='#a06a3c'/><rect x='8' y='10' width='1' height='1' fill='#5e3a22'/><rect x='9' y='10' width='1' height='1' fill='#8a5a34'/><rect x='10' y='10' width='1' height='1' fill='#5e3a22'/><rect x='11' y='10' width='1' height='1' fill='#2a170c'/><rect x='0' y='11' width='1' height='1' fill='#2a170c'/><rect x='1' y='11' width='1' height='1' fill='#5e3a22'/><rect x='2' y='11' width='1' height='1' fill='#8a5a34'/><rect x='3' y='11' width='1' height='1' fill='#5e3a22'/><rect x='4' y='11' width='1' height='1' fill='#5e3a22'/><rect x='5' y='11' width='1' height='1' fill='#5e3a22'/><rect x='6' y='11' width='1' height='1' fill='#5e3a22'/><rect x='7' y='11' width='1' height='1' fill='#5e3a22'/><rect x='8' y='11' width='1' height='1' fill='#5e3a22'/><rect x='9' y='11' width='1' height='1' fill='#8a5a34'/><rect x='10' y='11' width='1' height='1' fill='#5e3a22'/><rect x='11' y='11' width='1' height='1' fill='#2a170c'/><rect x='0' y='12' width='1' height='1' fill='#2a170c'/><rect x='1' y='12' width='1' height='1' fill='#2a170c'/><rect x='2' y='12' width='1' height='1' fill='#8a5a34'/><rect x='3' y='12' width='1' height='1' fill='#8a5a34'/><rect x='4' y='12' width='1' height='1' fill='#8a5a34'/><rect x='5' y='12' width='1' height='1' fill='#8a5a34'/><rect x='6' y='12' width='1' height='1' fill='#8a5a34'/><rect x='7' y='12' width='1' height='1' fill='#8a5a34'/><rect x='8' y='12' width='1' height='1' fill='#8a5a34'/><rect x='9' y='12' width='1' height='1' fill='#8a5a34'/><rect x='10' y='12' width='1' height='1' fill='#2a170c'/><rect x='11' y='12' width='1' height='1' fill='#2a170c'/><rect x='1' y='13' width='1' height='1' fill='#2a170c'/><rect x='2' y='13' width='1' height='1' fill='#2a170c'/><rect x='3' y='13' width='1' height='1' fill='#2a170c'/><rect x='4' y='13' width='1' height='1' fill='#2a170c'/><rect x='5' y='13' width='1' height='1' fill='#2a170c'/><rect x='6' y='13' width='1' height='1' fill='#2a170c'/><rect x='7' y='13' width='1' height='1' fill='#2a170c'/><rect x='8' y='13' width='1' height='1' fill='#2a170c'/><rect x='9' y='13' width='1' height='1' fill='#2a170c'/><rect x='10' y='13' width='1' height='1' fill='#2a170c'/></svg>", big: true, scale: 1.75, tall: 1.08, y: 0.2, clear: 24, cls: 'sv-pack' }, gear: 'none', tools: 'dpad', ver: 'c3', inset: 6, place: { portrait: { dpad: { x: 0.25 }, a: { x: 0.885, y: 0.36, s: 0.175 }, b: { x: 0.665, y: 0.48, s: 0.175 }, a2: { s: 0.175 }, b2: { s: 0.175 } } } };   /* REBALANCED (Tom, 2026-12-06, by voice, once the gear and the strip at the right edge were gone: "utilize the little bit of extra space to the right ... make the A and B buttons kind of shifted over just a touch and kind of rebalance"): the four buttons 15 dots right, the D-pad 5 left, so the gap at each edge of the phone is the same. CLIP and PIC follow the D-pad. */   /* THE BUTTONS SIT WHERE A GAME BOY'S DO (Tom, 2026-12-06: "On a Game Boy, traditionally, the buttons for A and B are offset of each other. I had the A and B buttons offset ... and then I had the A2 and B2 buttons below those also offset. Then at some point you straightened them up and you made them bigger. I also had them smaller"). On 3 December Claude set A and B level and moved the D-pad down, with no decision of Tom's behind it; that is taken out. Now they start from the real Game Boy (Tom: "start with actual Game Boy proportions if you can find a reference for that. And then build off of that"): on the DMG-01 (body 90 by 148 mm, screen 47 by 43 mm: published) A and B are the SAME size, B sits below and to the left of A, and the line through them slants about 26 degrees (the buttons' places are read off photographs, not from a published drawing). So: A and B one size, on that slant; A2 and B2 under them at the same slant and size. All four are smaller than they were; they stay bigger than a Game Boy's own, in proportion, because they are pressed with thumbs on glass. The D-pad is back at the engine's own place. (ver c3: everyone starts from these.) */   /* SURVIVE's own console (Tom, 2026-12-03): the backpack is the main button; the gear is the game's settings (src/pad.js) */</script>
+<script>window.GK_BUTTONS = ['a', 'b', 'a2', 'b2'];   /* this story has the two extra buttons, A2 and B2 (src/pad.js) */
+GK_LOAD();</script>
+<script>/* the cover lifts once the game has drawn (two frames after everything has loaded), or after 8 seconds whatever happens */
+(function () { const sp = document.getElementById('splash'); if (!sp) return; let done = false;
+  if (window.parent !== window) { sp.remove(); return; }          // inside the host page, that page has its own cover
+  const lift = () => { if (done) return; done = true; sp.classList.add('gone'); setTimeout(() => sp.remove(), 400); };
+  const soon = () => requestAnimationFrame(() => requestAnimationFrame(lift));
+  if (document.readyState === 'complete') soon(); else addEventListener('load', soon); setTimeout(lift, 8000);
+})();</script>
+</body>
+</html>
