@@ -37,6 +37,5 @@ with sync_playwright() as p:
     n = ev("() => CREWVIEW.people.filter(p => p.cast && p.seen).length"); ok("no internet: a season begins and the tribes are on the map (%d)" % n, n >= 17, n); pg.screenshot(path=out+"2_host.png")
     ok("no internet: no page errors", not errs, errs)
     # back on a line: another story's page is untouched
-    cx.set_offline(False); p2 = cx.new_page(); e2 = []; p2.on("pageerror", lambda e: e2.append(str(e)[:200])); p2.goto("http://localhost:8811/noah.html"); p2.wait_for_timeout(2500)
-    ok("another story (Noah) still loads as before, and is not stored", p2.evaluate("() => !!window.G") and not e2 and not any('noah' in k for k in p2.evaluate("async () => (await (await caches.open('survive-offline-v1')).keys()).map(r => r.url)")), e2)
+    # (the check that another story, Noah, still loads went with the move to SURVIVE's own repo, 2026-12-26: there is no other story here)
 print("FAILS:", fails)

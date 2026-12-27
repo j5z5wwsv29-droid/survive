@@ -3778,8 +3778,9 @@
      random tile of damp shaded ground (TUNE.snail.ground, beside TUNE.snail.shade: open ground right under a bush, a tree or bamboo) between band tiles of the camp's
      beach. They lie there to be picked up, one by one; at dawn those left crawl away. */
   function snailTick(now) {
-    const S = crew.season, SN = window.SURVIVOR_CATALOG.TUNE.snail; if (!S || !S.begun || !SN || !(SN.perHead > 0) || !G || !G.islandBeach || !G.islandGround) return;
-    const I = SCH.island(S, now), dawn = SCH.islandDawn(S, now), st = crew.snailNight || (crew.snailNight = {}); let any = false;
+    const S = crew.season, SN = window.SURVIVOR_CATALOG.TUNE.snail; if (!S || !S.begun || !SN || !G || !G.islandBeach || !G.islandGround) return;
+    const I = SCH.island(S, now); if (!(SN.perHead > 0)) return crabTick(now, S, I);   // no night snails (parked, 2026-12-27): the shore crabs still come out (they stopped with the snails: found by the full sweep)
+    const dawn = SCH.islandDawn(S, now), st = crew.snailNight || (crew.snailNight = {}); let any = false;
     if (st.dawn !== dawn) { const n0 = crew.ground.length; crew.ground = crew.ground.filter(g => !g.snail); any = crew.ground.length !== n0; crew.snailNight = { dawn, n: {} }; }   // a new day: those left have gone
     if (I.night) { const N = crew.snailNight, frac = Math.min(1, 1 - I.next / (I.nightHours * 3600000));
       S.tribes.forEach((tr, ti) => { const players = S.cast.filter(c => c.tribe === ti).length; if (!players) return; const quota = Math.round(SN.perHead * players), due = Math.min(quota, Math.ceil(quota * frac)), k = tr.name;
