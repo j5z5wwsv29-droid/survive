@@ -1,6 +1,6 @@
 # The server's tables (server work, step 3: the plan)
 
-Drawn 2026-12-27 from `SERVER_PILES.md`. A plan only: nothing is created yet. Project: `survive` (Supabase, free plan,
+Drawn 2026-12-27 from `SERVER_PILES.md`. Created 2026-12-27 as empty tables (`supabase/migrations/20261227_001_tables.sql`); the trusted moves and live lines are not built yet. Project: `survive` (Supabase, free plan,
 US East). Checked against Supabase's own guidance the same day; the checks are at the bottom.
 
 ## The shape in one picture
@@ -60,7 +60,7 @@ only a player's last place is saved (in `player_state`) now and then. That is th
 | Table | One row is | Who reads it |
 |---|---|---|
 | `player_state` | A player's own state: belly, thirst, last place, what is in hand, ordinary things in the backpack as counts (wood 3, coconut 2), doer points | That player; host and crew |
-| `items` | One special object: an idol, an advantage, a key, the necklace, a journal page, a gift waiting. It has exactly one place: journal, backpack, hand, ground or played | Whoever holds it; everyone once it is on the ground, in a hand or played; host and crew always |
+| `items` | One special object: an idol, an advantage, a key, the necklace, a journal page, a gift waiting. It has exactly one place: journal, backpack, hand, ground or played | Whoever holds it; anyone in that area once it is on the ground; everyone once it is played; host and crew always. In a hand, others see only a parcel, never what it is |
 
 `items` is the heart of the fix. An idol is **one row that moves**. It cannot be copied and it cannot be in two places.
 Every page is stamped by the server with who wrote it and the day (Tom, 2026-12-13: no forging production's notes).
@@ -145,6 +145,26 @@ later work and not needed for a friends' season.
 One thing to know: "the database announces changes" is marked public beta by Supabase. It is the approach their own
 guide shows first for this. If it misbehaves, the fallback is the same announcement sent by the trusted move itself; the
 tables do not change either way.
+
+## Created and tested (2026-12-27)
+
+23 tables: 14 on the public side, 9 secret. All 23 have row rules on. Visitors have no access to any; signed-in people
+have read only, and no write of any kind.
+
+Tried with four made-up people, then every trace removed:
+
+| Who | Seasons | Players | Private states | World | Special objects | Secrets | Writing |
+|---|---|---|---|---|---|---|---|
+| Host | 1 | 2 | 2 | both islands | both | refused | refused |
+| Player A (Tavua, holds an idol) | 1 | 2 | own only | Tavua only | own idol only | refused | refused |
+| Player B (Monuriki, a page on the ground there) | 1 | 2 | own only | Monuriki only | that page only | refused | refused |
+| Someone not in the season | 0 | 0 | 0 | nothing | nothing | refused | refused |
+
+The host is refused the secret tables directly on purpose: he reaches them through host moves, which are next.
+Supabase's security check: no errors, no warnings; 9 notes, one per secret table ("rules on, no rule written"), which
+is the design. Speed check: nothing to fix.
+
+Due with the next step: keep this try-out as a test file that can be run again after every change to the rules.
 
 ## Sources
 

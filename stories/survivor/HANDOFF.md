@@ -105,6 +105,8 @@ It runs inside an event (the challenge's Play stage, or the journey). The event 
 - `bots_test.py` wobbles on chance. The host's tabs in `crew.js` share screen state and are not split yet (`DRAWERS.md`). Old debug scripts were left behind in the first chat's workspace; only tests came across.
 - The progress page for the 7 December list is an artifact: https://claude.ai/artifact/JqiHKmCh33WxFDGaPkH7dc
 
+## 2026-12-27: the server has begun. Supabase project `survive` (`cnqtmxfftwkizdrilpzu`, free, US East; TAT staging is paused to free the slot). Read `SERVER_PILES.md` (what goes where; talk lives on Discord, things live in the game) and `SERVER_TABLES.md` (the 23 tables, created empty and tested). Next: the trusted moves, then the wire module. The game does not use the server yet
+
 ## 2026-12-27: SURVIVE lives in `j5z5wwsv29-droid/survive` (https://j5z5wwsv29-droid.github.io/survive/). The first season is played with the core: what is parked is in `catalog.js` PARK and `RULES.md`, "Parked for season one" (switched off, never removed). Next: Tom's yes to a Supabase project of SURVIVE's own, then the server work (`DESIGN.md`, 2026-12-26 to 27).
 
 ## 2026-12-26: the checkup and the lighter host page are live (`DESIGN.md`, 2026-12-26). After a change to plants, camps or the set, run `python3 tools/survivor_even.py`. Next, in order: the full sweep's results; SURVIVE to its own home; then the server (one true copy of the board), then the baked map in chunks. No new features until then. Work one branch a session and log decisions in a batch.
