@@ -1,4 +1,4 @@
--- SURVIVE: the first five trusted moves: join, find, pick_up, put_down, vote. (stories/survivor/SERVER_TABLES.md)
+-- SURVIVE: the first five trusted moves: join_season, find, pick_up, put_down, vote. (stories/survivor/SERVER_TABLES.md)
 -- Each checks who is asking, checks the rules, makes the change and writes the referee's notebook, all or nothing.
 -- Groundwork (Tom, 2026-12-27: "let's not get ahead of ourselves"): find checks the number of searches and a key.
 -- Any other lock (night, facing, holding) is not understood yet and so stays shut: it answers "nothing", as a miss does.
@@ -61,12 +61,12 @@ create function private.hand_free(ps public.player_state) returns boolean
 $$ select ps.hand is null and not exists (select 1 from public.items i where i.holder = ps.player_id and i.place = 'hand') $$;
 
 -- ---------- 1. join: take the seat an invite names ----------
-create function public.join(code text) returns jsonb
+create function public.join_season(invite text) returns jsonb
   language plpgsql security definer set search_path = '' as
 $$ declare inv secret.invites; uid uuid := (select auth.uid());
 begin
   if uid is null then raise exception 'not signed in'; end if;
-  select * into inv from secret.invites i where i.code = join.code and i.used_by is null for update;
+  select * into inv from secret.invites i where i.code = invite and i.used_by is null for update;
   if inv.code is null then raise exception 'that invite is not good'; end if;
   if exists (select 1 from public.members m where m.season_id = inv.season_id and m.user_id = uid) then raise exception 'already in this season'; end if;
   insert into public.members (season_id, user_id, role, player_id) values (inv.season_id, uid, inv.role, inv.player_id);
@@ -174,4 +174,4 @@ end $$;
 revoke execute on all functions in schema public from public, anon;
 revoke execute on all functions in schema private from public, anon, authenticated;
 grant execute on function private.is_member(uuid), private.is_staff(uuid), private.my_player(uuid), private.sees_area(uuid, text) to authenticated;
-grant execute on function public.join(text), public.find(uuid, int, int, int, int), public.pick_up(uuid, uuid), public.put_down(uuid, int, int), public.vote(uuid, uuid) to authenticated;
+grant execute on function public.join_season(text), public.find(uuid, int, int, int, int), public.pick_up(uuid, uuid), public.put_down(uuid, int, int), public.vote(uuid, uuid) to authenticated;

@@ -166,6 +166,30 @@ is the design. Speed check: nothing to fix.
 
 Due with the next step: keep this try-out as a test file that can be run again after every change to the rules.
 
+## The first five moves (2026-12-27, `supabase/migrations/20261227_002_first_moves.sql`)
+
+On the server: `join_season`, `find`, `pick_up`, `put_down`, `vote`. Two small secret tables came with them: `invites`
+(a one-use seat the host hands out) and `searches` (how far each player is into searching each spot). 25 tables now.
+
+- Groundwork only (Tom: "let's not get ahead of ourselves"): `find` checks the number of searches and a key. A place
+  with any other lock (night, facing, holding) stays shut and answers "nothing", as a miss does. The other locks slot
+  into the same place later.
+- As the game does it: the count is each player's own, an empty spot takes three presses too, and what is found drops
+  onto a free square by the spot. It is then picked up with a free hand.
+- A found thing belongs to nobody until someone takes it; once taken and put down it is its owner's alone to take.
+- A vote: one a round, not for yourself, only a name on the list, only if you are at that Tribal.
+
+Tried with made-up people, 46 tries, every one as it should be, then every trace removed: a made-up invite, a used
+invite, searching from outside the season, before being placed, from the other island, a locked place, no free square,
+a full hand, a taken square, taking someone's idol, writing an idol straight into the table, voting for yourself, for
+someone not there, twice, from outside the Tribal, reading the votes, reading or writing the notebook, changing a
+notebook line, searching without signing in. One idol row in existence at the end; one notebook line for each move.
+
+Supabase's security check: no errors. Five warnings, one for each move: "a signed-in person can run this powerful
+function". That is the design: the moves are the one door, and each checks the caller first.
+
+Not yet: the position a move trusts is the last one saved, and nothing saves it yet (`here`, with the live lines).
+
 ## Sources
 
 - https://supabase.com/docs/guides/database/postgres/row-level-security
